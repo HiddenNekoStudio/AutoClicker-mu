@@ -5,7 +5,7 @@
 
 > Userscript for **MU Idle RPG** — automation of Classic hunt and Adventure.
 
-Current userscript version: **8.7** (the filename is retained so existing Tampermonkey installations and the raw URL keep working).
+Current userscript version: **8.8** (the filename is retained so existing Tampermonkey installations and the raw URL keep working).
 
 
 ## 🇬🇧 English
@@ -28,6 +28,7 @@ A Tampermonkey userscript that automates routine actions in the browser-based id
 |🧬 Pet Evolution|	Tracks pet level 100, starts evolution, and syncs the incubation timer|
 |🎁 Daily Claim|	Tracks the pet's Combined Daily Claim and the separate 7-Day Rewards timer|
 |📅 7-Day Rewards|	Checks the separate Daily Reward V2 window when its timer expires and claims an available day|
+|🎁 Online Chest|Shows its countdown and automatically claims the Zen reward when ready, up to the game's daily limit|
 |👁️ Smart Cache|	Remembers pet level, apples, and timers, displaying them even when the panel is closed|
 |🌐 RU / EN	Language| toggle right in the panel|
 |⚔️ Adventure route|Climbs to a chosen floor (1–20), then holds it for farming|
@@ -44,7 +45,7 @@ A Tampermonkey userscript that automates routine actions in the browser-based id
 
 ### 🎛️ Control Panel
 
-The panel shows the current level and stage, a map selector with an Auto next map switch, separate Pet and 7-Day reward timers, Mining mode, and a dismissible warning if new drops are lost to a full inventory. The Adventure controls are in the expandable section below. Use the `−` button in the header to collapse the panel and `+` to expand it; automation keeps running while collapsed.
+The panel shows the current level and stage, a map selector with an Auto next map switch, separate Pet and 7-Day reward timers, Online Chest status and switch, Mining mode, and a dismissible warning if new drops are lost to a full inventory. The Adventure controls are in the expandable section below. Use the `−` button in the header to collapse the panel and `+` to expand it; automation keeps running while collapsed.
 
 ### ⚙️ Configuration
 
@@ -66,11 +67,13 @@ The saved game page exposes the map list only while Maps is open. The script bri
 
 **Pet and daily status:** at pet level 100, feeding is skipped and the panel shows its incubation timer when known. The pet panel is checked less often until its daily claim or incubation is due. The two daily rewards have separate countdowns. The 500 Apple daily bonus shown by the game is delivered automatically and needs no click.
 
+**Online Chest:** on by default in Classic hunt. The script reads the chest button's countdown without repeatedly opening its window. When the button becomes ready, it opens the chest, claims the Zen reward, and closes only the window it opened. It waits for the game's 60-minute cycle and respects the limit of five chests per day; the game controls availability. Use the Online Chest switch to disable this action independently.
+
 **Drop alert:** the script briefly opens its own Idle dashboard and reads the game's last 40 equipment drops every 30 minutes in Classic hunt. Its first read sets a baseline: old `Inventory full` entries are not reported as new. Dismiss an alert with ×. If more than 40 drops occur between reads, older unseen losses may fall out of history. Configure the game's **Auto Loot** to prevent future losses; the script never recycles equipment by itself.
 
 The broad `Close Modals` feature was removed. Event, map, pet, dashboard, and reward windows are closed only by the feature that opened them.
 
-Classic hunt, Mining, the Pet panel and the 7-Day Reward window were inspected in the live game. Verify actions after installing this version; disable an individual toggle if its corresponding flow changes in a future game update.
+Classic hunt, Mining, the Pet panel, 7-Day Reward and Online Chest windows were inspected in the live game. The chest's waiting state and countdown were visible; the ready/claim state was checked against the saved game code and screenshots, but a live claim was not available during inspection. Verify actions after installing this version; disable an individual toggle if its corresponding flow changes in a future game update.
 
 ### ⚔️ Adventure
 
@@ -85,7 +88,7 @@ While Adventure is active, classic Reset, Maps, Event and Mining clicks are paus
 Open console (`F12`) and run:
 
 ```javascript
-['idleRPGMU_auto_enabled','idleRPGMU_auto_map','idleRPGMU_panel_collapsed',
+['idleRPGMU_auto_enabled','idleRPGMU_auto_map','idleRPGMU_panel_collapsed','idleRPGMU_chest_enabled',
  'idleRPGMU_mining_enabled','idleRPGMU_mining_mode',
  'idleRPGMU_event_enabled','idleRPGMU_pet_feed_enabled','idleRPGMU_daily_enabled',
  'idleRPGMU_evolve_enabled','idleRPGMU_mining_index','idleRPGMU_mining_started',
