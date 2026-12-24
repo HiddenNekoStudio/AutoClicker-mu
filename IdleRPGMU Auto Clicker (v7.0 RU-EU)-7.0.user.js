@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name         IdleRPGMU Auto Clicker (v8.7 RU/EU)
-// @name:ru      IdleRPGMU Автокликер (v8.7 RU/EU)
+// @name         IdleRPGMU Auto Clicker (v8.8 RU/EU)
+// @name:ru      IdleRPGMU Автокликер (v8.8 RU/EU)
 // @namespace    http://tampermonkey.net/
-// @version      8.7
-// @description  Classic hunt, automatic map progression, Mining, pet, rewards and Adventure
-// @description:ru  Классическая охота, продвижение по картам, Mining, питомец и Adventure
+// @version      8.8
+// @description  Classic hunt, automatic maps, Online Chest, Mining, pet, rewards and Adventure
+// @description:ru  Классическая охота, карты, Online Chest, Mining, питомец и Adventure
 // @author       You
 // @match        https://idlerpgmu.com/game*
 // @grant        none
@@ -41,7 +41,9 @@
             miningMode: 'Режим Mining', miningRotate: 'Ротация скриптом', miningBuiltIn: 'Продление игрой',
             miningBuiltInHint: 'Включи Renew every 6 hours в Idle dashboard → Mining', miningTab: 'MINING',
             dropsWarning: 'Потеряно предметов: {n}', dropsChecking: 'Проверка добычи', dropsClear: 'Скрыть',
-            autoMap: 'Новая карта автоматически', collapse: 'Свернуть панель', expand: 'Развернуть панель'
+            autoMap: 'Новая карта автоматически', collapse: 'Свернуть панель', expand: 'Развернуть панель',
+            onlineChest: '🎁 Online Chest', chestLimit: 'Лимит 5/5', chestClaiming: 'СУНДУК: забираю',
+            chestOpening: 'СУНДУК: открываю', chestWaiting: 'СУНДУК: ожидание'
         },
         en: {
             title: '🤖 AutoClicker', level: 'Level', stage: 'Stage', map: '🗺️ Map', loading: 'loading...',
@@ -66,7 +68,9 @@
             miningMode: 'Mining mode', miningRotate: 'Script rotation', miningBuiltIn: 'Game renewal',
             miningBuiltInHint: 'Enable Renew every 6 hours in Idle dashboard → Mining', miningTab: 'MINING',
             dropsWarning: 'Items lost: {n}', dropsChecking: 'Checking drops', dropsClear: 'Dismiss',
-            autoMap: 'Auto next map', collapse: 'Collapse panel', expand: 'Expand panel'
+            autoMap: 'Auto next map', collapse: 'Collapse panel', expand: 'Expand panel',
+            onlineChest: '🎁 Online Chest', chestLimit: 'Limit 5/5', chestClaiming: 'CHEST: claiming',
+            chestOpening: 'CHEST: opening', chestWaiting: 'CHEST: waiting'
         }
     };
 
@@ -103,6 +107,8 @@
     const SELECTOR_DAILY_V2_DIALOG = '[class*="DailyRewardV2-module__"][class*="__dialog"]';
     const SELECTOR_EVENT_REWARDS_ENTRY = 'button[class*="EventRewards-module__"][class*="__entry"]';
     const SELECTOR_EVENT_REWARDS_DIALOG = '[class*="EventRewards-module__"][class*="__modal"]';
+    const SELECTOR_CHEST_ENTRY = 'button.online-chest-button';
+    const SELECTOR_CHEST_DIALOG = '.modal-backdrop[role="dialog"][aria-labelledby="online-chest-title"]';
     const SELECTOR_TICKETS = '.MiningResourceSummary-module__W8RoJG__miningResource';
     
     const SELECTOR_PET_FEED = 'button.Pets-module__wel0pa__feed';
@@ -146,6 +152,7 @@
     let isMiningEnabled     = localStorage.getItem('idleRPGMU_mining_enabled') !== 'false';
     let miningControlMode = localStorage.getItem('idleRPGMU_mining_mode') === 'built-in' ? 'built-in' : 'rotate';
     let isEventAutoEnabled  = localStorage.getItem('idleRPGMU_event_enabled')  !== 'false';
+    let isChestEnabled = localStorage.getItem('idleRPGMU_chest_enabled') !== 'false';
     let isPetFeedEnabled    = localStorage.getItem('idleRPGMU_pet_feed_enabled') !== 'false';
     let isDailyClaimEnabled = localStorage.getItem('idleRPGMU_daily_enabled')  !== 'false';
     let isEvolveEnabled     = localStorage.getItem('idleRPGMU_evolve_enabled') !== 'false';
@@ -161,6 +168,7 @@
     let mapDialogOwned = false, mapDiscovered = false, mapLastOpenAttempt = 0;
     let dailyV2Owned = false, dailyV2LastCheck = 0;
     let eventRewardsOwned = false, eventRewardsLastCheck = 0;
+    let chestOwned = false, chestOpenedAt = 0, chestLastClaimAt = 0, chestLimitRecheckAt = 0;
     let dropScanOwned = false, dropScanStarted = 0, dropLastCheck = 0;
     let dropAlertCount = Number(localStorage.getItem('idleRPGMU_drop_alert')) || 0;
 
@@ -243,6 +251,11 @@
                 </div>
                 <div style="font-size:11px;margin-top:3px;">${t('petDaily')}: <span id="daily-left" style="color:#9E9E9E;font-weight:bold;">...</span></div>
                 <div style="font-size:11px;margin-top:3px;">${t('weekDaily')}: <span id="daily-v2-left" style="color:#9E9E9E;font-weight:bold;">...</span></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:7px;">
+                    <strong style="font-size:12px;">${t('onlineChest')}</strong>
+                    <button id="chest-toggle-btn" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;font-size:11px;">ON</button>
+                </div>
+                <div style="font-size:11px;margin-top:3px;">${t('status')}: <span id="chest-status" style="color:#9E9E9E;font-weight:bold;">...</span></div>
             </div>
 
             <div style="border-top:1px solid #444;padding-top:8px;margin-top:8px;">
@@ -327,6 +340,7 @@
             dropAlertCount = 0; localStorage.setItem('idleRPGMU_drop_alert', '0'); updateDropWarningUI();
         });
         document.getElementById('event-toggle-btn').addEventListener('click', () => { isEventAutoEnabled = !isEventAutoEnabled; localStorage.setItem('idleRPGMU_event_enabled', isEventAutoEnabled); updateToggleUI(); });
+        document.getElementById('chest-toggle-btn').addEventListener('click', () => { isChestEnabled = !isChestEnabled; localStorage.setItem('idleRPGMU_chest_enabled', isChestEnabled); updateToggleUI(); updateChestUI(); });
         document.getElementById('pet-toggle-btn').addEventListener('click', () => { isPetFeedEnabled = !isPetFeedEnabled; localStorage.setItem('idleRPGMU_pet_feed_enabled', isPetFeedEnabled); updateToggleUI(); });
         document.getElementById('daily-toggle-btn').addEventListener('click', () => { isDailyClaimEnabled = !isDailyClaimEnabled; localStorage.setItem('idleRPGMU_daily_enabled', isDailyClaimEnabled); updateToggleUI(); });
         document.getElementById('evolve-toggle-btn').addEventListener('click', () => { isEvolveEnabled = !isEvolveEnabled; localStorage.setItem('idleRPGMU_evolve_enabled', isEvolveEnabled); updateToggleUI(); });
@@ -370,6 +384,7 @@
         }
         updateBtn('mining-toggle-btn', isMiningEnabled, '#03A9F4', '#f44336');
         updateBtn('event-toggle-btn', isEventAutoEnabled, '#FF9800', '#f44336');
+        updateBtn('chest-toggle-btn', isChestEnabled, '#FFC107', '#f44336');
         updateBtn('pet-toggle-btn', isPetFeedEnabled, '#E91E63', '#f44336');
         updateBtn('daily-toggle-btn', isDailyClaimEnabled, '#FFC107', '#f44336');
         updateBtn('evolve-toggle-btn', isEvolveEnabled, '#9C27B0', '#f44336');
@@ -746,6 +761,18 @@
         } else { el.textContent = '...'; el.style.color = '#9E9E9E'; }
     }
 
+    function updateChestUI() {
+        const status = document.getElementById('chest-status');
+        if (!status) return;
+        if (!isChestEnabled) { status.textContent = t('off'); status.style.color = '#9E9E9E'; return; }
+        const entry = document.querySelector(SELECTOR_CHEST_ENTRY);
+        const label = entry?.getAttribute('aria-label') || '';
+        const remaining = label.match(/\b\d{1,2}:\d{2}\b/);
+        const limit = chestLimitRecheckAt > Date.now() || /5\s*\/\s*5/.test(label);
+        status.textContent = limit ? t('chestLimit') : entry?.classList.contains('available') ? t('dailyReady') : remaining?.[0] || '...';
+        status.style.color = entry?.classList.contains('available') && !limit ? '#4CAF50' : '#FF9800';
+    }
+
     function petTick() {
         if (!isPetFeedEnabled || cachedPetLevel === '100') return null;
         const feedBtn = document.querySelector(SELECTOR_PET_FEED);
@@ -873,6 +900,51 @@
         if (!entry || !entry.className.includes('__pending') || !isVisible(entry)) return null;
         entry.click(); eventRewardsOwned = true; eventRewardsLastCheck = Date.now();
         return t('claim') + ' EXP …';
+    }
+
+    function onlineChestTick() {
+        const dialog = document.querySelector(SELECTOR_CHEST_DIALOG);
+        if (!isChestEnabled) {
+            if (dialog && chestOwned) dialog.querySelector('button.armory-close')?.click();
+            chestOwned = false;
+            return null;
+        }
+        if (dialog && isVisible(dialog)) {
+            const claim = dialog.querySelector('button.online-chest-claim');
+            const count = dialog.querySelector('dl dd')?.textContent || '';
+            if (/5\s*\/\s*5/.test(count)) {
+                chestLimitRecheckAt = Date.now() + 10 * 60 * 1000;
+                if (chestOwned) {
+                    dialog.querySelector('button.armory-close')?.click();
+                    chestOwned = false;
+                }
+                return null;
+            }
+            chestLimitRecheckAt = 0;
+            if (claim && !claim.disabled && isVisible(claim)) {
+                if (Date.now() - chestLastClaimAt < 15000) return t('chestWaiting');
+                chestLastClaimAt = Date.now();
+                claim.click();
+                return t('chestClaiming');
+            }
+            if (chestOwned && (claim && !dialog.querySelector('.online-chest-large.available')
+                || Date.now() - chestOpenedAt > 15000)) {
+                const close = dialog.querySelector('button.armory-close');
+                if (close && isVisible(close)) close.click();
+                chestOwned = false;
+            }
+            return chestOwned ? t('chestWaiting') : null;
+        }
+        if (chestOwned && Date.now() - chestOpenedAt < 3000) return t('chestWaiting');
+        chestOwned = false;
+        if (chestLimitRecheckAt > Date.now()) return null;
+        if (Date.now() - chestLastClaimAt < 15000) return null;
+        const entry = document.querySelector(SELECTOR_CHEST_ENTRY);
+        if (!entry?.classList.contains('available') || !isVisible(entry)) return null;
+        if ([...document.querySelectorAll('dialog[open], [role="dialog"]')].some(isVisible)
+            || document.querySelector(SELECTOR_PET_PANEL)) return null;
+        entry.click(); chestOwned = true; chestOpenedAt = Date.now();
+        return t('chestOpening');
     }
 
     function dropScanTick() {
@@ -1158,6 +1230,7 @@
         ensurePanel();
         updatePetUI();
         updateDailyUI();
+        updateChestUI();
 
         if (!isEnabled) { updateStatusUI(getLevel(), t('off')); updateMiningUI('—', t('miningOff'), '—'); return; }
 
@@ -1172,6 +1245,11 @@
         if (dropScanOwned) {
             const result = dropScanTick();
             updateStatusUI(level, result || t('dropsChecking'));
+            return;
+        }
+        if (chestOwned) {
+            const result = onlineChestTick();
+            updateStatusUI(level, result || t('chestWaiting'));
             return;
         }
         let stage = t('waiting');
@@ -1210,6 +1288,7 @@
         }
 
         // 2. Ивенты и отдельные награды
+        const chestResult = onlineChestTick(); if (chestResult) { updateStatusUI(level, chestResult); return; }
         const eventResult = tryHandleEvent(); if (eventResult) { updateStatusUI(level, eventResult); return; }
         const rewardsResult = eventRewardsTick(); if (rewardsResult) { updateStatusUI(level, rewardsResult); return; }
         const dailyV2Result = dailyV2Tick(); if (dailyV2Result) { updateStatusUI(level, dailyV2Result); return; }
@@ -1247,7 +1326,7 @@
         setTimeout(refreshMapSelect, 500); setTimeout(refreshMapSelect, 2000); setTimeout(refreshMapSelect, 5000);
         setInterval(mainLoop, CLICK_INTERVAL);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) { ensurePanel(); mainLoop(); } });
-        console.log('🚀 AutoClicker v8.7 started. Lang:', currentLang);
+        console.log('🚀 AutoClicker v8.8 started. Lang:', currentLang);
     }
 
     waitForBody(startScript);
