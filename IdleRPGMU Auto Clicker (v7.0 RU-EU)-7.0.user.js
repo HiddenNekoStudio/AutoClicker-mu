@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         IdleRPGMU Auto Clicker (v8.3 RU/EU)
-// @name:ru      IdleRPGMU Автокликер (v8.3 RU/EU)
+// @name         IdleRPGMU Auto Clicker (v8.4 RU/EU)
+// @name:ru      IdleRPGMU Автокликер (v8.4 RU/EU)
 // @namespace    http://tampermonkey.net/
-// @version      8.3
+// @version      8.4
 // @description  Reset + Map + Event + Modal + Mining + Pet (Auto-Open 30m + Cache) + Daily + Evolve
 // @description:ru  Сброс + Карта + Ивенты + Окна + Mining + Питомец (Авто-открытие 30м + Кэш) + Ежедневки + Эволюция
 // @author       You
@@ -71,10 +71,16 @@
     // 1. СЕЛЕКТОРЫ / SELECTORS
     // ==========================================
     const SELECTOR_RESET = '.reset.character-reset';
-    const SELECTOR_LEVEL = '.level';
+    const SELECTOR_LEVEL = '.player-strip .identity span, .character-card .character-head span';
     const SELECTOR_MINING_PRIMARY = '.Mining-module__RSe5Oa__primaryAction';
     const SELECTOR_MINING_TIMER = '.Mining-module__RSe5Oa__timer';
     const SELECTOR_EVENT_MODAL = '.modal-backdrop section[role="dialog"]';
+    const SELECTOR_MAP_DIALOG = 'dialog[aria-label="Maps"], dialog[aria-label="Карты"], [role="dialog"][aria-label="Maps"], [role="dialog"][aria-label="Карты"]';
+    const SELECTOR_MAP_LAUNCHER = 'button[aria-label="Maps"], button[aria-label="Карты"]';
+    const SELECTOR_DAILY_V2_ENTRY = 'button[class*="DailyRewardV2-module__"][class*="__entry"]';
+    const SELECTOR_DAILY_V2_DIALOG = '[class*="DailyRewardV2-module__"][class*="__dialog"]';
+    const SELECTOR_EVENT_REWARDS_ENTRY = 'button[class*="EventRewards-module__"][class*="__entry"]';
+    const SELECTOR_EVENT_REWARDS_DIALOG = '[class*="EventRewards-module__"][class*="__modal"]';
     const SELECTOR_TICKETS = '.MiningResourceSummary-module__W8RoJG__miningResource';
     
     const SELECTOR_PET_FEED = 'button.Pets-module__wel0pa__feed';
@@ -117,12 +123,16 @@
     let isDailyClaimEnabled = localStorage.getItem('idleRPGMU_daily_enabled')  !== 'false';
     let isEvolveEnabled     = localStorage.getItem('idleRPGMU_evolve_enabled') !== 'false';
     let lastResetTime = 0;
+    let mapDialogOwned = false, mapDiscovered = false, mapLastOpenAttempt = 0;
+    let dailyV2Owned = false, dailyV2LastCheck = 0;
+    let eventRewardsOwned = false, eventRewardsLastCheck = 0;
 
     let miningIndex = parseInt(localStorage.getItem('idleRPGMU_mining_index') || '0', 10);
     let miningStartedAt = parseInt(localStorage.getItem('idleRPGMU_mining_started') || '0', 10);
     let miningLastSyncAt = parseInt(localStorage.getItem('idleRPGMU_mining_sync') || '0', 10);
     let miningCycleStep = 0;
     let miningMode = null;
+    let miningContinuous = localStorage.getItem('idleRPGMU_mining_continuous') === 'true';
     let eventClaimStep = 0;
     
     // Синхронизация таймеров
@@ -260,10 +270,12 @@
     // ==========================================
     function getAvailableMaps() {
         const maps = [];
-        document.querySelectorAll('button.destination-map').forEach(b => {
+        const dialog = document.querySelector(SELECTOR_MAP_DIALOG);
+        if (!dialog || !isVisible(dialog)) return maps;
+        dialog.querySelectorAll('button.destination-map').forEach(b => {
             const aria = b.getAttribute('aria-label') || '';
-            if (aria.endsWith('Locked')) return;
-            const name = aria.split(',')[0].trim();
+            if (b.classList.contains('locked') || (b.disabled && !b.classList.contains('selected'))) return;
+            const name = b.querySelector('.map-title i')?.textContent.trim() || aria.split(',')[0].trim();
             if (name && !maps.includes(name)) maps.push(name);
         });
         return maps;
@@ -281,7 +293,12 @@
             sel.innerHTML = '';
             maps.forEach(name => { const opt = document.createElement('option'); opt.value = name; opt.textContent = name; sel.appendChild(opt); });
         }
-        sel.value = maps.includes(saved) ? saved : maps[0];
+        if (!maps.includes(saved)) {
+            const opt = document.createElement('option'); opt.value = saved; opt.textContent = saved + ' (' + t('unavailable') + ')';
+            sel.appendChild(opt);
+        }
+        sel.value = saved;
+        mapDiscovered = true;
     }
 
     function getSelectedMap() { return localStorage.getItem('idleRPGMU_map') || 'Icarus'; }
@@ -298,10 +315,44 @@
     }
 
     function getLevel() {
-        const el = document.querySelector(SELECTOR_LEVEL); if (el) return el.textContent.trim();
-        const btn = document.querySelector(SELECTOR_RESET);
-        if (btn) { const m = btn.textContent.match(/Lv\.?\s*(\d+)/i); if (m) return m[1]; }
+        for (const el of document.querySelectorAll(SELECTOR_LEVEL)) {
+            const m = el.textContent.match(/(?:Level|Уровень)\s*(\d+)/i);
+            if (m) return m[1];
+        }
         return '?';
+    }
+
+    function closeOwnedDialog(dialog) {
+        const close = dialog?.querySelector('button[aria-label="Close"], button[aria-label="Закрыть"], button[class*="__close"]');
+        if (close && isVisible(close)) close.click();
+    }
+
+    function mapTick() {
+        const desired = getSelectedMap();
+        const dialog = document.querySelector(SELECTOR_MAP_DIALOG);
+        if (dialog && isVisible(dialog)) {
+            refreshMapSelect();
+            const maps = [...dialog.querySelectorAll('button.destination-map')];
+            const target = maps.find(b => (b.querySelector('.map-title i')?.textContent.trim() || (b.getAttribute('aria-label') || '').split(',')[0].trim()) === desired);
+            if (target && !target.disabled && !target.classList.contains('selected')) {
+                target.click();
+                return 'MAP: ' + desired;
+            }
+            if (mapDialogOwned) { closeOwnedDialog(dialog); mapDialogOwned = false; }
+            return 'MAP: ' + desired + (target?.classList.contains('selected') ? ' ✓' : ' ?');
+        }
+        mapDialogOwned = false;
+
+        const arenaLabel = document.querySelector('.arena[aria-label]')?.getAttribute('aria-label') || '';
+        const current = arenaLabel.replace(/^(?:Hunting in|Охота в)\s+/i, '');
+        if (current === desired && mapDiscovered) return 'MAP: ' + desired + ' ✓';
+        if (Date.now() - mapLastOpenAttempt < 5000) return 'MAP: ' + desired + ' ?';
+        const launcher = document.querySelector(SELECTOR_MAP_LAUNCHER);
+        if (launcher && !launcher.disabled) {
+            launcher.click(); mapDialogOwned = true; mapLastOpenAttempt = Date.now();
+            return 'MAP: ' + desired + ' …';
+        }
+        return 'MAP: ' + desired + ' ?';
     }
 
     function isVisible(el) {
@@ -328,7 +379,11 @@
     function parseTimeText(txt) {
         if (!txt) return 0;
         const t2 = txt.toLowerCase(); let ms = 0;
-        const h = t2.match(/(\d+)\s*hour/), m = t2.match(/(\d+)\s*min/), s = t2.match(/(\d+)\s*sec/);
+        const d = t2.match(/(\d+)\s*(?:day|дн|д(?=\s|$))/);
+        const h = t2.match(/(\d+)\s*(?:hour|hr\b|h\b|час|ч(?=\s|$))/);
+        const m = t2.match(/(\d+)\s*(?:minute|min\b|m\b|мин|м(?=\s|$))/);
+        const s = t2.match(/(\d+)\s*(?:second|sec\b|s\b|сек|с(?=\s|$))/);
+        if (d) ms += parseInt(d[1], 10) * 86400000;
         if (h) ms += parseInt(h[1], 10) * 3600000;
         if (m) ms += parseInt(m[1], 10) * 60000;
         if (s) ms += parseInt(s[1], 10) * 1000;
@@ -452,6 +507,9 @@
             let conts; try { conts = document.querySelectorAll(contSel); } catch(e) { continue; }
             for (const c of conts) {
                 if (c.closest('#idle-auto-panel') || c.querySelector(SELECTOR_PET_PANEL)) continue;
+                if (c.matches(SELECTOR_MAP_DIALOG + ', ' + SELECTOR_DAILY_V2_DIALOG + ', ' + SELECTOR_EVENT_REWARDS_DIALOG)
+                    || c.querySelector(SELECTOR_MAP_DIALOG + ', ' + SELECTOR_DAILY_V2_DIALOG + ', ' + SELECTOR_EVENT_REWARDS_DIALOG)) continue;
+                if (c.matches(SELECTOR_EVENT_MODAL) || c.querySelector(SELECTOR_EVENT_MODAL)) continue;
                 if (!isVisible(c)) continue;
                 for (const btnSel of CLOSE_BUTTON_SELECTORS) {
                     let btn; try { btn = c.querySelector(btnSel); } catch(e) { continue; }
@@ -632,6 +690,40 @@
         return null;
     }
 
+    function dailyV2Tick() {
+        if (!isDailyClaimEnabled) return null;
+        const dialog = document.querySelector(SELECTOR_DAILY_V2_DIALOG);
+        if (dialog && isVisible(dialog)) {
+            const claim = dialog.querySelector('article[data-state="AVAILABLE"] button:not([disabled])');
+            if (claim && isVisible(claim)) { claim.click(); return t('dailyClaiming') + ' V2'; }
+            if (dailyV2Owned) { closeOwnedDialog(dialog); dailyV2Owned = false; }
+            return null;
+        }
+        dailyV2Owned = false;
+        if (Date.now() - dailyV2LastCheck < PET_CHECK_INTERVAL) return null;
+        const entry = document.querySelector(SELECTOR_DAILY_V2_ENTRY);
+        if (!entry || !isVisible(entry)) return null;
+        entry.click(); dailyV2Owned = true; dailyV2LastCheck = Date.now();
+        return t('dailyClaiming') + ' V2 …';
+    }
+
+    function eventRewardsTick() {
+        if (!isEventAutoEnabled) return null;
+        const dialog = document.querySelector(SELECTOR_EVENT_REWARDS_DIALOG);
+        if (dialog && isVisible(dialog)) {
+            const claim = dialog.querySelector('button[class*="__claim"]:not([disabled])');
+            if (claim && isVisible(claim)) { claim.click(); return t('claim') + ' EXP'; }
+            if (eventRewardsOwned) { closeOwnedDialog(dialog); eventRewardsOwned = false; }
+            return null;
+        }
+        eventRewardsOwned = false;
+        if (Date.now() - eventRewardsLastCheck < 60000) return null;
+        const entry = document.querySelector(SELECTOR_EVENT_REWARDS_ENTRY);
+        if (!entry || !entry.className.includes('__pending') || !isVisible(entry)) return null;
+        entry.click(); eventRewardsOwned = true; eventRewardsLastCheck = Date.now();
+        return t('claim') + ' EXP …';
+    }
+
     // ==========================================
     // 9. MINING — СИНК + ЦИКЛ / SYNC + CYCLE
     // ==========================================
@@ -643,14 +735,14 @@
 
         const now = Date.now();
         const needSync = (miningStartedAt === 0) || (now - miningLastSyncAt >= MINING_SYNC_INTERVAL_MS);
-        const expired  = (miningStartedAt > 0) && (now - miningStartedAt >= MINING_CYCLE_MS);
+        const expired  = !miningContinuous && (miningStartedAt > 0) && (now - miningStartedAt >= MINING_CYCLE_MS);
 
         if (expired) { miningMode = 'collect'; miningCycleStep = 1; runMiningCycle(miningTab, huntingTab); return; }
         if (needSync) { miningMode = 'sync'; miningCycleStep = 1; runMiningCycle(miningTab, huntingTab); return; }
 
-        const left = MINING_CYCLE_MS - (now - miningStartedAt);
+        const left = miningContinuous ? 0 : MINING_CYCLE_MS - (now - miningStartedAt);
         const sinceSync = Math.floor((now - miningLastSyncAt) / 60000);
-        updateMiningUI(MINING_RESOURCES[miningIndex].label, `⏳ (${t('syncAgo', { n: sinceSync })})`, formatMs(left));
+        updateMiningUI(MINING_RESOURCES[miningIndex].label, `⏳ (${t('syncAgo', { n: sinceSync })})`, miningContinuous ? '∞' : formatMs(left));
     }
 
     function runMiningCycle(miningTab, huntingTab) {
@@ -667,19 +759,27 @@
 
             if (miningMode === 'sync') {
                 if (active) {
+                    const selectedResource = document.querySelector('button[data-tone][aria-pressed="true"]');
+                    const selectedIndex = MINING_RESOURCES.findIndex(item => item.tone === selectedResource?.dataset.tone);
+                    if (selectedIndex >= 0) {
+                        miningIndex = selectedIndex;
+                        localStorage.setItem('idleRPGMU_mining_index', miningIndex);
+                    }
                     const tmr = readMiningTimer();
+                    miningContinuous = /continuous|непрерыв/i.test(document.querySelector(SELECTOR_MINING_TIMER)?.textContent || '');
+                    localStorage.setItem('idleRPGMU_mining_continuous', miningContinuous);
                     if (tmr && tmr.elapsedMs > 0) {
                         miningStartedAt = now - tmr.elapsedMs; miningLastSyncAt = now;
                         localStorage.setItem('idleRPGMU_mining_started', miningStartedAt.toString());
                         localStorage.setItem('idleRPGMU_mining_sync', miningLastSyncAt.toString());
                     }
                     miningCycleStep = 6;
-                } else { miningMode = 'startNew'; miningCycleStep = 4; }
+                } else { miningContinuous = false; localStorage.setItem('idleRPGMU_mining_continuous', 'false'); miningMode = 'startNew'; miningCycleStep = 4; }
                 return;
             }
 
             if (miningMode === 'collect') {
-                if (active) { primaryBtn.click(); updateMiningUI(res.label, t('collect'), currentLang === 'ru' ? '0м' : '0m'); miningCycleStep = 3; }
+                if (active) { primaryBtn.click(); miningContinuous = false; localStorage.setItem('idleRPGMU_mining_continuous', 'false'); updateMiningUI(res.label, t('collect'), currentLang === 'ru' ? '0м' : '0m'); miningCycleStep = 3; }
                 else { miningCycleStep = 3; }
                 return;
             }
@@ -753,10 +853,7 @@
         mapRefreshCounter++;
         if (mapRefreshCounter >= 30) { refreshMapSelect(); mapRefreshCounter = 0; }
 
-        // 1. Закрытие модалок
-        if (isModalCloseEnabled && closeAnyModal()) { updateStatusUI(level, t('closeModal')); return; }
-
-        // 2. Питомец
+        // 1. Питомец
         const isPetPanelOpen = document.querySelector(SELECTOR_PET_PANEL);
         
         if (isPetPanelOpen) {
@@ -781,27 +878,29 @@
             }
         }
 
-        // 3. Ивенты
+        // 2. Ивенты и отдельные награды
         const eventResult = tryHandleEvent(); if (eventResult) { updateStatusUI(level, eventResult); return; }
+        const rewardsResult = eventRewardsTick(); if (rewardsResult) { updateStatusUI(level, rewardsResult); return; }
+        const dailyV2Result = dailyV2Tick(); if (dailyV2Result) { updateStatusUI(level, dailyV2Result); return; }
 
-        // 4. Reset
+        // Не закрываем окна с картой и наградами до обработки их действий.
+        if (isModalCloseEnabled && closeAnyModal()) { updateStatusUI(level, t('closeModal')); return; }
+
+        // 3. Reset
         const resetBtn = document.querySelector(SELECTOR_RESET);
-        if (resetBtn && !resetBtn.disabled) {
+        if (resetBtn && !resetBtn.disabled && isVisible(resetBtn)) {
             if (Date.now() - lastResetTime > RESET_COOLDOWN) { resetBtn.click(); lastResetTime = Date.now(); stage = t('reset'); }
             else { stage = t('resetCd'); }
         }
 
-        // 5. Карта
+        // 4. Карта
         if (stage !== t('reset') && stage !== t('resetCd')) {
-            const selectedMap = getSelectedMap();
-            const mapBtn = document.querySelector(`button.destination-map[aria-label^="${selectedMap},"]`);
-            if (mapBtn && !mapBtn.disabled && !mapBtn.classList.contains('selected')) { mapBtn.click(); stage = 'MAP: ' + selectedMap; }
-            else if (mapBtn && mapBtn.classList.contains('selected')) { stage = 'MAP: ' + selectedMap + ' ✓'; }
-            else { stage = 'MAP: ' + selectedMap + ' ?'; }
+            if (miningCycleStep > 0) { miningTick(); updateStatusUI(level, t('toMining')); return; }
+            stage = mapTick();
         }
 
         updateStatusUI(level, stage);
-        miningTick();
+        if (!mapDialogOwned) miningTick();
     }
 
     // ==========================================
@@ -819,7 +918,7 @@
         setTimeout(refreshMapSelect, 500); setTimeout(refreshMapSelect, 2000); setTimeout(refreshMapSelect, 5000);
         setInterval(mainLoop, CLICK_INTERVAL);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) { ensurePanel(); mainLoop(); } });
-        console.log('🚀 AutoClicker v8.3 started. Lang:', currentLang);
+        console.log('🚀 AutoClicker v8.4 started. Lang:', currentLang);
     }
 
     waitForBody(startScript);
