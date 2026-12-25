@@ -1,105 +1,48 @@
-# 🤖 IdleRPGMU Auto Clicker
+# MU Idle RPG Adventure Auto
 
-<img width="249" height="485" alt="image" src="https://github.com/user-attachments/assets/355647dd-eb84-46cf-a886-630e3b9f7aa8" />
+Tampermonkey script for the current **Adventure** interface of [MU Idle RPG](https://idlerpgmu.com/game). Version **9.4**. The filename remains unchanged so existing installations can be updated in place.
 
+## What it automates
 
-> Userscript for **MU Idle RPG** — automation of Classic hunt and Adventure.
-
-Current userscript version: **8.8** (the filename is retained so existing Tampermonkey installations and the raw URL keep working).
-
-
-## 🇬🇧 English
-
-### 📖 What is this
-
-A Tampermonkey userscript that automates routine actions in the browser-based idle-RPG **MU Idle RPG** (`idlerpgmu.com/game`).
-
-### ✨ Features
-
-| Feature | Description |
+| Feature | Behavior |
 |---|---|
-|🔄 Auto-Reset| Resets character when reaching the required level|
-|🗺️ Automatic maps|Uses the last unlocked map in the game's progression list and makes it the saved destination. Choosing a map manually turns this off|
-|📌 Collapsible panel|Collapses to a small header; the choice is remembered after reload|
-|🎫 Auto Events|	Registers for events and claims rewards (Claim EXP → Continue → Return to Hunting)|
-|💰 Pending EXP|Claims available EXP from the separate Event Rewards window|
-|⛏️ Mining modes|	Choose script rotation (Chaos → BC → DS → Creation → Life → Boss) or the game's built-in renewal|
-|🐾 Auto Feed Pet|	Automatically feeds your pet. Shows current apple balance (e.g., 12 / 17)|
-|🧬 Pet Evolution|	Tracks pet level 100, starts evolution, and syncs the incubation timer|
-|🎁 Daily Claim|	Tracks the pet's Combined Daily Claim and the separate 7-Day Rewards timer|
-|📅 7-Day Rewards|	Checks the separate Daily Reward V2 window when its timer expires and claims an available day|
-|🎁 Online Chest|Shows its countdown and automatically claims the Zen reward when ready, up to the game's daily limit|
-|👁️ Smart Cache|	Remembers pet level, apples, and timers, displaying them even when the panel is closed|
-|🌐 RU / EN	Language| toggle right in the panel|
-|⚔️ Adventure route|Climbs to a chosen floor (1–20), then holds it for farming|
-|⭐ Flawless replay|Optional: repeats previously cleared floors without a flawless mark|
-|🏰 Daily challenges|Optional: starts Dungeon and Boss with limits for tier, attempts, and displayed win chance|
-|📦 Drop alert|Checks the game's Drops history every 30 minutes and warns about new `Inventory full` entries|
+| Maps | Opens Maps every 30 minutes, selects the last unlocked destination, and travels when the button is available. Choosing a map manually turns auto progression off. |
+| Floors | Climbs to the selected floor (1–20), then switches to Hold. Optional flawless replay revisits earlier floors without the mark. |
+| Missions | Checks the visible mission every second, claims ready rewards even while Character is open, and checks milestone prizes for 3/6/10 missions in the Missions panel. |
+| Collections | Opens the event when its card says Claim, switches to All sets, and claims ready set prizes. |
+| Wheel of Fortune | Uses available spins only when the window explicitly says **Free spins only**; claims a visible reward. |
+| Blood Castle | Claims available EXP. When the result explicitly requires Reset before EXP can be claimed, presses **Claim Later**. Entry registration and ticket spending are not automated. |
+| World boss | Opens the event periodically, uses the displayed three daily attacks, waits for the server attempt count to change between attacks, and claims an enabled reward in the event window. |
+| Character Reset | Checks the actual level and presses the enabled **Reset at Lv. 400** button, with a cooldown against duplicate clicks. |
+| Challenges | Uses up to three daily attempts each for Dungeon and Boss at the selected tier, only when the displayed win chance reaches the configured minimum (100% by default). Waits for the game's attempt count to update between starts. |
+| Pet | Checks the pet panel, claims Combined Daily Claim, feeds below level 100, and starts evolution when available. |
+| 7-Day Reward | Claims an available daily reward and displays its countdown. The 500 Apple auto bonus is granted by the game. |
+| Online Chest | Reads the countdown on the Adventure shortcut, claims ready Zen, and respects the five-per-day limit. |
+| Mining renewal | Opens the game's Idle dashboard and enables **Renew every 6 hours** for the active mining session. The game then manages renewal; the script does not rotate resources. |
 
-### 📦 Installation
+The panel can be collapsed with **−** and expanded with **+**. The main switch and individual switches are saved in the browser. The script acts only when the Adventure floor screen is present. It can claim a ready Mission, use an enabled Character Reset button, or handle a visible event window while another panel is open. It never purchases items, upgrades the pickaxe, assembles fragments, changes the party, or starts an expedition. **First purchase** contains paid bonuses only, so it has no automatic action.
 
-1. Install the **[Tampermonkey](https://www.tampermonkey.net/)** extension for your browser.
-2. Open the [raw script link](https://github.com/HiddenNekoStudio/AutoClicker-mu/raw/refs/heads/main/IdleRPGMU%20Auto%20Clicker%20(v7.0%20RU-EU)-7.0.user.js).
-3. Tampermonkey will ask to install — confirm.
-4. Open `https://idlerpgmu.com/game` — the script starts automatically.
+## Install or update
 
-### 🎛️ Control Panel
+1. Open the installed userscript in Tampermonkey.
+2. Replace its contents with [IdleRPGMU Auto Clicker (v7.0 RU-EU)-7.0.user.js](<IdleRPGMU Auto Clicker (v7.0 RU-EU)-7.0.user.js>) and save.
+3. Reload the game tab. The header should say **Adventure Auto** and the console log should say `v9.4`.
 
-The panel shows the current level and stage, a map selector with an Auto next map switch, separate Pet and 7-Day reward timers, Online Chest status and switch, Mining mode, and a dismissible warning if new drops are lost to a full inventory. The Adventure controls are in the expandable section below. Use the `−` button in the header to collapse the panel and `+` to expand it; automation keeps running while collapsed.
+If installing for the first time, create a new Tampermonkey userscript with the same file contents. The `@match` is `https://idlerpgmu.com/game*`.
 
-### ⚙️ Configuration
+## Settings and limits
 
-All settings are in the **"2. НАСТРОЙКИ / SETTINGS"** block at the top:
+- **Auto next map** is on by default. Manual selection preserves your chosen map until you turn auto progression back on.
+- **Farm floor** defaults to 20. Flawless replay is off by default. Version 9.4 enables Challenges and sets the daily limit to three on its first run; afterwards the switches and limit keep your choices.
+- A challenge attempt is recorded locally immediately before pressing Start and the next attempt waits for the game's counter. If the game rejects it, clear that day's `idleRPGMU_adventure_Dungeon_YYYY-MM-DD` or `idleRPGMU_adventure_Boss_YYYY-MM-DD` key in localStorage to retry.
+- **Mining renewal** enables the game's option once it finds the setting. The game's checkbox remains enabled if you later switch the userscript off. Start a mining session manually once if none is active.
+- **Reset at level 400** is on by default. The script never treats the “Lv. 400” requirement printed on the button as the current level; it clicks only an enabled Reset button. Character opens automatically when the level reaches 400, or periodically if the compact level display cannot be read.
+- The script does not perform the retired Classic Hunt event registration or six-resource mining rotation. The game's current Adventure screen no longer exposes those controls.
+- In the live game, Reset was disabled below level 400 and became enabled at level 400. One manual click changed Level 400 / Reset 1,781 to Level 1 / Reset 1,782 without a confirmation dialog. The userscript passed a simulated enabled-button test, but its automatic click still needs observation after installing it in Tampermonkey. A live Collections Claim increased completed sets from 1/49 to 2/49.
+- Wheel, World boss, Blood Castle and Challenges controls were inspected in the live UI. The version 9.4 automated clicks passed simulated UI tests, but these actions have not yet been observed after installing 9.4 in Tampermonkey. Blood Castle registration and reward screens after Challenge/World boss attacks still need a live result to verify their exact controls.
 
-| Parameter | Default | Description |
-|---|---|---|
-| `CLICK_INTERVAL` | `1000` ms | Main loop frequency |
-| `RESET_COOLDOWN` | `5000` ms | Anti double-reset guard |
-| `MINING_CYCLE_MS` | `6h` | Mining session duration |
-| `MINING_SYNC_INTERVAL_MS` | `30 min` | Sync period with in-game timer |
-| `PET_CHECK_INTERVAL`	|`30 min`|	How often the script opens the Pet panel |
+## Проверка после обновления
 
-The saved game page exposes the map list only while Maps is open. The script briefly opens it to discover destinations. While viewing Mining, the stage says `MINING` and leaves the last chosen Hunting map alone. The level display reads the character summary; the Reset button's “Lv. 400” is a requirement, not the current level. The Daily toggle controls both the Pet daily benefit and 7-Day Rewards. Event Rewards uses the Auto Events toggle. Continuous Mining is detected during timer sync and is not stopped by the six-hour cycle.
+После перезагрузки игры проверьте, что панель показывает **Adventure Auto**, выбранную карту и этаж. Если Mining уже запущен, скрипт при следующей проверке включит **Renew every 6 hours** в игровом Idle dashboard. Готовые награды Missions и Collections, а также Reset при 400-м уровне обрабатываются отдельными переключателями. Любую функцию можно выключить отдельно.
 
-**Automatic map progression** is on by default. In Classic hunt, the script reads the game's ordered Maps list, saves the last unlocked destination, and travels there when the travel button becomes available. Temporary travel cooldown does not count as a locked map. Selecting a map manually turns automatic progression off so the chosen map stays selected; turn **Auto next map** back on to resume progression. While Adventure is open, Classic hunt map clicks remain paused.
-
-**Mining mode:** `Script rotation` keeps the six-resource cycle and is the default for existing installations. `Game renewal` stops all script Mining clicks; turn on **Renew every 6 hours** in the game's **Idle dashboard → Mining** and save there. Use one renewal method at a time. The game's option renews the currently selected resource and does not rotate resources.
-
-**Pet and daily status:** at pet level 100, feeding is skipped and the panel shows its incubation timer when known. The pet panel is checked less often until its daily claim or incubation is due. The two daily rewards have separate countdowns. The 500 Apple daily bonus shown by the game is delivered automatically and needs no click.
-
-**Online Chest:** on by default in Classic hunt. The script reads the chest button's countdown without repeatedly opening its window. When the button becomes ready, it opens the chest, claims the Zen reward, and closes only the window it opened. It waits for the game's 60-minute cycle and respects the limit of five chests per day; the game controls availability. Use the Online Chest switch to disable this action independently.
-
-**Drop alert:** the script briefly opens its own Idle dashboard and reads the game's last 40 equipment drops every 30 minutes in Classic hunt. Its first read sets a baseline: old `Inventory full` entries are not reported as new. Dismiss an alert with ×. If more than 40 drops occur between reads, older unseen losses may fall out of history. Configure the game's **Auto Loot** to prevent future losses; the script never recycles equipment by itself.
-
-The broad `Close Modals` feature was removed. Event, map, pet, dashboard, and reward windows are closed only by the feature that opened them.
-
-Classic hunt, Mining, the Pet panel, 7-Day Reward and Online Chest windows were inspected in the live game. The chest's waiting state and countdown were visible; the ready/claim state was checked against the saved game code and screenshots, but a live claim was not available during inspection. Verify actions after installing this version; disable an individual toggle if its corresponding flow changes in a future game update.
-
-### ⚔️ Adventure
-
-Open the **Adventure** section at the bottom of the script panel. Floor routing is on by default and targets floor **20**: `Climb` advances through locked floors, then `Hold` farms the selected floor. Set **Farm floor** to any floor from 1 to 20 to farm it instead. **Replay for flawless** is off by default; when enabled, the script returns to previously cleared floors missing a flawless mark and holds each until it gains the mark.
-
-**Daily Dungeon + Boss** is off by default because starting a challenge consumes an attempt and pauses normal hunting. When enabled, it checks the game's Challenges panel, uses at most **1 attempt per type per UTC day**, limits the tier to **1**, and requires the displayed win chance to be **100%**. Change these settings in the same section. The displayed chance is an estimate based on a small in-game simulation, not a guarantee of victory. An attempt is counted locally just before the script presses Start; failed requests can therefore require a manual retry.
-
-While Adventure is active, classic Reset, Maps, Event and Mining clicks are paused. The panel shows Adventure status instead of `MAP ?` and `no tabs`. Switching back to Classic hunt resumes the previous behavior. Skills unlock with Reset progression; this script does not change the party, talents, or skills.
-
-### 🧹 Full Reset
-
-Open console (`F12`) and run:
-
-```javascript
-['idleRPGMU_auto_enabled','idleRPGMU_auto_map','idleRPGMU_panel_collapsed','idleRPGMU_chest_enabled',
- 'idleRPGMU_mining_enabled','idleRPGMU_mining_mode',
- 'idleRPGMU_event_enabled','idleRPGMU_pet_feed_enabled','idleRPGMU_daily_enabled',
- 'idleRPGMU_evolve_enabled','idleRPGMU_mining_index','idleRPGMU_mining_started',
- 'idleRPGMU_mining_continuous','idleRPGMU_daily_v2_finish','idleRPGMU_drop_alert','idleRPGMU_drop_seen',
- 'idleRPGMU_mining_sync','idleRPGMU_map','idleRPGMU_lang','idleRPGMU_daily_finish',
- 'idleRPGMU_evolve_finish','idleRPGMU_pet_lvl','idleRPGMU_pet_apples'].forEach(k => localStorage.removeItem(k));
-location.reload();
-```
-
-To reset Adventure preferences too, remove keys starting with `idleRPGMU_adventure_` from this site's localStorage. This includes the daily attempt counters.
-
-## 📄 License / Лицензия
-
-MIT — use freely, contribute back if you improve it.
+License: MIT.

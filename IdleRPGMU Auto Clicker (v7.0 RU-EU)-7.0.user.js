@@ -1,1334 +1,721 @@
 // ==UserScript==
-// @name         IdleRPGMU Auto Clicker (v8.8 RU/EU)
-// @name:ru      IdleRPGMU Автокликер (v8.8 RU/EU)
+// @name         IdleRPGMU Adventure Auto (v9.4 RU/EU)
+// @name:ru      IdleRPGMU Adventure Автоматизация (v9.4 RU/EU)
 // @namespace    http://tampermonkey.net/
-// @version      8.8
-// @description  Classic hunt, automatic maps, Online Chest, Mining, pet, rewards and Adventure
-// @description:ru  Классическая охота, карты, Online Chest, Mining, питомец и Adventure
+// @version      9.4
+// @description  Adventure maps, floors, reset at level 400, missions, collections, rewards, pet, chest and mining renewal
+// @description:ru  Автоматизация карт, этажей, сброса на уровне 400, заданий, коллекций, наград, питомца и Mining
 // @author       You
 // @match        https://idlerpgmu.com/game*
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
 
-(function() {
+(function () {
     'use strict';
 
-    // ==========================================
-    // 0. ЛОКАЛИЗАЦИЯ / LOCALIZATION
-    // ==========================================
-    const TRANSLATIONS = {
-        ru: {
-            title: '🤖 Автокликер', level: 'Уровень', stage: 'Этап', map: '🗺️ Карта', loading: 'загрузка...',
-            autoEvents: '🎫 Авто-ивенты', petFeed: '🐾 Кормление',
-            petEvolve: '🧬 Эволюция', petLevel: 'Уровень', apples: '🍎 Яблоки', dailyClaim: '🎁 Награда',
-            dailyLeft: 'Осталось', dailyReady: 'ГОТОВО', mining: '⛏️ Mining (6ч)', resource: 'Ресурс',
-            left: 'Осталось', status: 'Статус', on: 'ВКЛ', off: 'ВЫКЛ', waiting: 'ОЖИДАНИЕ',
-            reset: 'СБРОС', resetCd: 'СБРОС (КД)', noTabs: 'нет вкладок',
-            miningOff: 'ВЫКЛ', reg: 'РЕГ', claim: 'ЗАБРАТЬ', continueEvt: 'ПРОДОЛЖИТЬ', hunt: 'ОХОТА',
-            later: 'позже', waitBtn: 'ждём кнопку', expApplied: 'EXP начислен', feeding: 'КОРМЛЕНИЕ',
-            dailyClaiming: 'НАГРАДА', evolving: 'ЭВОЛЮЦИЯ', toMining: '→ Mining', onMining: 'на Mining',
-            collect: 'СБОР', choice: 'выбор', start: 'СТАРТ', toHunt: '→ Охота', ready: '✓ готово',
-            unavailable: 'недоступен', alreadyMining: 'уже копает', syncAgo: 'синк {n}м назад',
-            langSwitch: 'Переключить язык', openPet: 'ОТКРЫТИЕ ПИТОМЦА',
-            adventure: '⚔️ Adventure', adventureFloor: 'Фармить этаж', adventureFlawless: 'Повторять без потерь',
-            adventureChallenges: 'Dungeon + Boss ежедневно', adventureAttempts: 'Попыток за день', adventureTier: 'Макс. сложность',
-            adventureChance: 'Мин. шанс победы', adventureMode: 'режим Adventure',
-            adventureClimb: 'подъём к этажу {n}', adventureHold: 'фарм этажа {n}',
-            adventurePerfect: 'без потерь: этаж {n}', adventureChallenge: 'испытание {name}',
-            adventureLowChance: 'шанс ниже порога', adventurePaused: 'ручное окно',
-            petDaily: 'Питомец', weekDaily: '7 дней', incubating: 'Инкубация', mastered: 'макс. уровень',
-            miningMode: 'Режим Mining', miningRotate: 'Ротация скриптом', miningBuiltIn: 'Продление игрой',
-            miningBuiltInHint: 'Включи Renew every 6 hours в Idle dashboard → Mining', miningTab: 'MINING',
-            dropsWarning: 'Потеряно предметов: {n}', dropsChecking: 'Проверка добычи', dropsClear: 'Скрыть',
-            autoMap: 'Новая карта автоматически', collapse: 'Свернуть панель', expand: 'Развернуть панель',
-            onlineChest: '🎁 Online Chest', chestLimit: 'Лимит 5/5', chestClaiming: 'СУНДУК: забираю',
-            chestOpening: 'СУНДУК: открываю', chestWaiting: 'СУНДУК: ожидание'
-        },
-        en: {
-            title: '🤖 AutoClicker', level: 'Level', stage: 'Stage', map: '🗺️ Map', loading: 'loading...',
-            autoEvents: '🎫 Auto Events', petFeed: '🐾 Feed Pet',
-            petEvolve: '🧬 Evolve', petLevel: 'Level', apples: '🍎 Apples', dailyClaim: '🎁 Daily',
-            dailyLeft: 'Time left', dailyReady: 'READY', mining: '⛏️ Mining (6h)', resource: 'Resource',
-            left: 'Left', status: 'Status', on: 'ON', off: 'OFF', waiting: 'WAITING',
-            reset: 'RESET', resetCd: 'RESET (CD)', noTabs: 'no tabs',
-            miningOff: 'OFF', reg: 'REG', claim: 'CLAIM', continueEvt: 'CONTINUE', hunt: 'HUNT',
-            later: 'later', waitBtn: 'waiting button', expApplied: 'EXP applied', feeding: 'FEEDING',
-            dailyClaiming: 'DAILY', evolving: 'EVOLVING', toMining: '→ Mining', onMining: 'on Mining',
-            collect: 'COLLECT', choice: 'select', start: 'START', toHunt: '→ Hunting', ready: '✓ done',
-            unavailable: 'unavailable', alreadyMining: 'already mining', syncAgo: 'sync {n}m ago',
-            langSwitch: 'Switch language', openPet: 'OPEN PET',
-            adventure: '⚔️ Adventure', adventureFloor: 'Farm floor', adventureFlawless: 'Replay for flawless',
-            adventureChallenges: 'Daily Dungeon + Boss', adventureAttempts: 'Attempts per day', adventureTier: 'Max tier',
-            adventureChance: 'Min. win chance', adventureMode: 'Adventure mode',
-            adventureClimb: 'climb to floor {n}', adventureHold: 'farm floor {n}',
-            adventurePerfect: 'flawless: floor {n}', adventureChallenge: 'challenge {name}',
-            adventureLowChance: 'chance below threshold', adventurePaused: 'manual panel',
-            petDaily: 'Pet', weekDaily: '7-day', incubating: 'Incubating', mastered: 'max level',
-            miningMode: 'Mining mode', miningRotate: 'Script rotation', miningBuiltIn: 'Game renewal',
-            miningBuiltInHint: 'Enable Renew every 6 hours in Idle dashboard → Mining', miningTab: 'MINING',
-            dropsWarning: 'Items lost: {n}', dropsChecking: 'Checking drops', dropsClear: 'Dismiss',
-            autoMap: 'Auto next map', collapse: 'Collapse panel', expand: 'Expand panel',
-            onlineChest: '🎁 Online Chest', chestLimit: 'Limit 5/5', chestClaiming: 'CHEST: claiming',
-            chestOpening: 'CHEST: opening', chestWaiting: 'CHEST: waiting'
-        }
+    const INTERVAL = 1000;
+    const CHECK = { maps: 30000, missions: 15000, reset: 15000, worldBoss: 5 * 60000,
+        challenges: 10 * 60000, pet: 30 * 60000,
+        daily: 30 * 60000, mining: 30 * 60000 };
+    const TEXT = {
+        ru: { title: '⚔️ Adventure Auto', on: 'ВКЛ', off: 'ВЫКЛ', stage: 'Действие', map: 'Карта',
+            autoMap: 'Авто следующая карта', floor: 'Фармить этаж', flawless: 'Повторять без потерь',
+            missions: 'Задания и призы', collections: 'Награды Collections', wheel: 'Бесплатные Spin', bloodCastle: 'Blood Castle EXP', worldBoss: 'Атаки World boss', reset: 'Reset при уровне 400', challenges: 'Dungeon + Boss', attempts: 'Попыток за день',
+            chance: 'Мин. шанс победы', pet: 'Питомец', daily: 'Награда 7 дней', chest: 'Online Chest',
+            mining: 'Продление Mining игрой', expand: 'Развернуть', collapse: 'Свернуть',
+            waiting: 'Ожидание Adventure', climb: 'Подъём к этажу {n}', hold: 'Фарм этажа {n}',
+            replay: 'Без потерь: этаж {n}', mapOpen: 'Проверка карт', mapTravel: 'Переход: {name}',
+            claim: 'Забираю: {name}', checking: 'Проверка: {name}', challenge: 'Испытание: {name}',
+            ready: 'ГОТОВО', limit: 'Лимит 5/5', miningHint: 'Включает Renew every 6 hours для текущей добычи',
+            unsupported: 'Adventure не найден', manual: 'Ручное окно' },
+        en: { title: '⚔️ Adventure Auto', on: 'ON', off: 'OFF', stage: 'Action', map: 'Map',
+            autoMap: 'Auto next map', floor: 'Farm floor', flawless: 'Replay for flawless',
+            missions: 'Missions and prizes', collections: 'Collections rewards', wheel: 'Free Spins', bloodCastle: 'Blood Castle EXP', worldBoss: 'World boss attacks', reset: 'Reset at level 400', challenges: 'Dungeon + Boss', attempts: 'Attempts per day',
+            chance: 'Min. win chance', pet: 'Pet', daily: '7-Day Reward', chest: 'Online Chest',
+            mining: 'Game Mining renewal', expand: 'Expand', collapse: 'Collapse',
+            waiting: 'Waiting for Adventure', climb: 'Climb to floor {n}', hold: 'Farm floor {n}',
+            replay: 'Flawless: floor {n}', mapOpen: 'Checking maps', mapTravel: 'Travel: {name}',
+            claim: 'Claiming: {name}', checking: 'Checking: {name}', challenge: 'Challenge: {name}',
+            ready: 'READY', limit: 'Limit 5/5', miningHint: 'Enables Renew every 6 hours for the active session',
+            unsupported: 'Adventure not found', manual: 'Manual panel' }
     };
-
-    function detectDefaultLang() {
-        const saved = localStorage.getItem('idleRPGMU_lang');
-        if (saved && TRANSLATIONS[saved]) return saved;
-        const nav = (navigator.language || 'en').toLowerCase();
-        return (nav.startsWith('ru') || nav.startsWith('uk') || nav.startsWith('be') || nav.startsWith('kk')) ? 'ru' : 'en';
+    const read = (key, fallback = true) => {
+        const value = localStorage.getItem('idleRPGMU_' + key);
+        return value === null ? fallback : value === 'true';
+    };
+    const save = (key, value) => localStorage.setItem('idleRPGMU_' + key, String(value));
+    let lang = localStorage.getItem('idleRPGMU_lang') || (/^(ru|uk|be|kk)/i.test(navigator.language) ? 'ru' : 'en');
+    let enabled = read('auto_enabled'), autoMap = read('auto_map'), collapsed = read('panel_collapsed', false);
+    let flawless = read('adventure_flawless', false), challenges = read('adventure_challenges', false);
+    let missions = read('adventure_missions'), collections = read('adventure_collections'), wheel = read('adventure_wheel');
+    let bloodCastle = read('adventure_blood_castle'), worldBoss = read('adventure_world_boss'), pet = read('pet_feed_enabled');
+    let autoReset = read('adventure_reset');
+    let daily = read('daily_enabled'), chest = read('chest_enabled'), mining = read('mining_enabled');
+    let farmFloor = Math.min(20, Math.max(1, Number(localStorage.getItem('idleRPGMU_adventure_floor')) || 20));
+    let maxAttempts = Math.min(3, Math.max(1, Number(localStorage.getItem('idleRPGMU_adventure_attempts')) || 3));
+    let minChance = Math.min(100, Math.max(0, Number(localStorage.getItem('idleRPGMU_adventure_chance') ?? 100)));
+    if (!localStorage.getItem('idleRPGMU_events_v94')) {
+        challenges = true; maxAttempts = 3;
+        save('adventure_challenges', true); save('adventure_attempts', 3); save('events_v94', true);
     }
+    let selectedMap = localStorage.getItem('idleRPGMU_map') || '';
+    let owned = null, openedAt = 0, lastAction = 0, status = '';
+    const checkedAt = { maps: 0, missions: 0, reset: 0, worldBoss: 0, challenges: 0, pet: 0, daily: 0, mining: 0 };
+    let petDue = Number(localStorage.getItem('idleRPGMU_daily_finish')) || 0;
+    let dailyDue = Number(localStorage.getItem('idleRPGMU_daily_v2_finish')) || 0;
+    let chestLimitRecheck = 0, chestClaimAt = 0;
+    let miningSavePending = false;
+    let collectionClicks = 0, collectionRetryAt = 0, wheelRetryAt = 0, lastWheelAt = 0;
+    let bloodCastleRetryAt = 0;
+    let lastWorldAttackAt = 0, worldPending = null;
+    const challengePending = { Dungeon: null, Boss: null };
+    let lastResetAt = 0;
 
-    let currentLang = detectDefaultLang();
-
-    function t(key, params) {
-        let str = (TRANSLATIONS[currentLang] && TRANSLATIONS[currentLang][key]) || TRANSLATIONS.en[key] || key;
-        if (params) {
-            Object.keys(params).forEach(k => {
-                str = str.replace(new RegExp('\\{' + k + '\\}', 'g'), params[k]);
-            });
-        }
-        return str;
+    function tr(key, args = {}) {
+        return Object.entries(args).reduce((s, [k, v]) => s.replace('{' + k + '}', v), TEXT[lang]?.[key] || TEXT.en[key] || key);
     }
-
-    // ==========================================
-    // 1. СЕЛЕКТОРЫ / SELECTORS
-    // ==========================================
-    const SELECTOR_RESET = '.reset.character-reset';
-    const SELECTOR_LEVEL = '.player-strip .identity span, .character-card .character-head span';
-    const SELECTOR_MINING_PRIMARY = '.Mining-module__RSe5Oa__primaryAction';
-    const SELECTOR_MINING_TIMER = '.Mining-module__RSe5Oa__timer';
-    const SELECTOR_EVENT_MODAL = '.modal-backdrop section[role="dialog"]';
-    const SELECTOR_MAP_DIALOG = 'dialog[aria-label="Maps"], dialog[aria-label="Карты"], [role="dialog"][aria-label="Maps"], [role="dialog"][aria-label="Карты"]';
-    const SELECTOR_MAP_LAUNCHER = 'button[aria-label="Maps"], button[aria-label="Карты"]';
-    const SELECTOR_DAILY_V2_ENTRY = 'button[class*="DailyRewardV2-module__"][class*="__entry"]';
-    const SELECTOR_DAILY_V2_DIALOG = '[class*="DailyRewardV2-module__"][class*="__dialog"]';
-    const SELECTOR_EVENT_REWARDS_ENTRY = 'button[class*="EventRewards-module__"][class*="__entry"]';
-    const SELECTOR_EVENT_REWARDS_DIALOG = '[class*="EventRewards-module__"][class*="__modal"]';
-    const SELECTOR_CHEST_ENTRY = 'button.online-chest-button';
-    const SELECTOR_CHEST_DIALOG = '.modal-backdrop[role="dialog"][aria-labelledby="online-chest-title"]';
-    const SELECTOR_TICKETS = '.MiningResourceSummary-module__W8RoJG__miningResource';
-    
-    const SELECTOR_PET_FEED = 'button.Pets-module__wel0pa__feed';
-    const SELECTOR_PET_BALANCE = '.Pets-module__wel0pa__feedBalance';
-    const SELECTOR_DAILY_SECTION = '.Pets-module__wel0pa__claimDaily';
-    const SELECTOR_PET_IDENTITY = '.Pets-module__wel0pa__identity span';
-    const SELECTOR_PET_INCUBATION = '.Pets-module__wel0pa__incubationClock';
-    const SELECTOR_PET_EVOLUTION = '.Pets-module__wel0pa__evolution';
-    
-    const SELECTOR_PET_COMPANION = 'button.Pets-module__wel0pa__companion';
-    const SELECTOR_PET_PANEL = '.Pets-module__wel0pa__identity, .Pets-module__wel0pa__feedBalance';
-    const SELECTOR_PET_CLOSE = '.Pets-module__wel0pa__modalClose, button[aria-label="Close Pet panel"]';
-    const SELECTOR_ADVENTURE_ROOT = '[class*="Adventure-module__"][class*="__root"]';
-    const SELECTOR_ADVENTURE_PANEL = 'dialog[class*="Adventure-module__"][class*="__panel"]';
-    const SELECTOR_IDLE_MODAL = 'dialog[class*="IdlePanel-module__"][class*="__modal"]';
-    const SELECTOR_IDLE_LAUNCHER = 'button[class*="IdlePanel-module__"][class*="__launcher"]';
-
-    const MINING_RESOURCES = [
-        { tone: 'chaos', label: 'Chaos' }, { tone: 'blood', label: 'BC' },
-        { tone: 'devil', label: 'DS' }, { tone: 'creation', label: 'Creation' },
-        { tone: 'life', label: 'Life' }, { tone: 'boss', label: 'Boss' }
-    ];
-
-    // ==========================================
-    // 2. НАСТРОЙКИ / SETTINGS
-    // ==========================================
-    const CLICK_INTERVAL = 1000;
-    const RESET_COOLDOWN = 5000;
-    const MINING_CYCLE_MS = 6 * 60 * 60 * 1000;
-    const MINING_SYNC_INTERVAL_MS = 30 * 60 * 1000;
-    const PET_CHECK_INTERVAL = 30 * 60 * 1000; // 30 МИНУТ
-    const ADVENTURE_CHALLENGE_CHECK_MS = 10 * 60 * 1000;
-    const DROP_SCAN_INTERVAL_MS = 30 * 60 * 1000;
-
-    // ==========================================
-    // 3. СОСТОЯНИЕ / STATE
-    // ==========================================
-    let isEnabled           = localStorage.getItem('idleRPGMU_auto_enabled')   !== 'false';
-    let isAutoMapEnabled = localStorage.getItem('idleRPGMU_auto_map') !== 'false';
-    let isPanelCollapsed = localStorage.getItem('idleRPGMU_panel_collapsed') === 'true';
-    let isMiningEnabled     = localStorage.getItem('idleRPGMU_mining_enabled') !== 'false';
-    let miningControlMode = localStorage.getItem('idleRPGMU_mining_mode') === 'built-in' ? 'built-in' : 'rotate';
-    let isEventAutoEnabled  = localStorage.getItem('idleRPGMU_event_enabled')  !== 'false';
-    let isChestEnabled = localStorage.getItem('idleRPGMU_chest_enabled') !== 'false';
-    let isPetFeedEnabled    = localStorage.getItem('idleRPGMU_pet_feed_enabled') !== 'false';
-    let isDailyClaimEnabled = localStorage.getItem('idleRPGMU_daily_enabled')  !== 'false';
-    let isEvolveEnabled     = localStorage.getItem('idleRPGMU_evolve_enabled') !== 'false';
-    let isAdventureEnabled = localStorage.getItem('idleRPGMU_adventure_enabled') !== 'false';
-    let isFlawlessEnabled = localStorage.getItem('idleRPGMU_adventure_flawless') === 'true';
-    let isAdventureChallengesEnabled = localStorage.getItem('idleRPGMU_adventure_challenges') === 'true';
-    let adventureFarmFloor = Math.min(20, Math.max(1, Number(localStorage.getItem('idleRPGMU_adventure_floor')) || 20));
-    let adventureMaxAttempts = Math.min(3, Math.max(1, Number(localStorage.getItem('idleRPGMU_adventure_attempts')) || 1));
-    let adventureMaxTier = Math.min(20, Math.max(1, Number(localStorage.getItem('idleRPGMU_adventure_tier')) || 1));
-    let adventureMinChance = Math.min(100, Math.max(0, Number(localStorage.getItem('idleRPGMU_adventure_chance') ?? '100')));
-    let adventurePanelOwned = false, adventureLastAction = 0, adventureLastChallengeCheck = 0;
-    let lastResetTime = 0;
-    let mapDialogOwned = false, mapDiscovered = false, mapLastOpenAttempt = 0;
-    let dailyV2Owned = false, dailyV2LastCheck = 0;
-    let eventRewardsOwned = false, eventRewardsLastCheck = 0;
-    let chestOwned = false, chestOpenedAt = 0, chestLastClaimAt = 0, chestLimitRecheckAt = 0;
-    let dropScanOwned = false, dropScanStarted = 0, dropLastCheck = 0;
-    let dropAlertCount = Number(localStorage.getItem('idleRPGMU_drop_alert')) || 0;
-
-    let miningIndex = parseInt(localStorage.getItem('idleRPGMU_mining_index') || '0', 10);
-    let miningStartedAt = parseInt(localStorage.getItem('idleRPGMU_mining_started') || '0', 10);
-    let miningLastSyncAt = parseInt(localStorage.getItem('idleRPGMU_mining_sync') || '0', 10);
-    let miningCycleStep = 0;
-    let miningMode = null;
-    let miningContinuous = localStorage.getItem('idleRPGMU_mining_continuous') === 'true';
-    let eventClaimStep = 0;
-    
-    // Синхронизация таймеров
-    let dailyFinishTime = parseInt(localStorage.getItem('idleRPGMU_daily_finish') || '0', 10);
-    let dailyV2FinishTime = parseInt(localStorage.getItem('idleRPGMU_daily_v2_finish') || '0', 10);
-    let lastDailyParse = 0;
-    let evolveFinishTime = parseInt(localStorage.getItem('idleRPGMU_evolve_finish') || '0', 10);
-    let lastEvolveParse = 0;
-    
-    // Кэш питомца
-    let cachedPetLevel = localStorage.getItem('idleRPGMU_pet_lvl') || '?';
-    let cachedPetApples = localStorage.getItem('idleRPGMU_pet_apples') || '... / ...';
-
-    let petPanelAutoOpened = false;
-    let petPanelCooldown = 0;
-    let petOpenTime = 0;
-
-    // ==========================================
-    // 4. ПАНЕЛЬ / PANEL
-    // ==========================================
-    function createUI() {
-        const existing = document.getElementById('idle-auto-panel');
-        if (existing) existing.remove();
-
-        const panel = document.createElement('div');
-        panel.id = 'idle-auto-panel';
-        panel.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;">
-                <strong style="font-size:14px;">${t('title')}</strong>
-                <div style="display:flex;gap:4px;">
-                    <button id="lang-toggle-btn" title="${t('langSwitch')}" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;font-size:11px;background:#555;color:#fff;">${currentLang.toUpperCase()}</button>
-                    <button id="auto-toggle-btn" style="padding:4px 10px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;">ON</button>
-                    <button id="panel-collapse-btn" type="button" aria-controls="auto-panel-content" aria-expanded="${!isPanelCollapsed}" title="${t(isPanelCollapsed ? 'expand' : 'collapse')}" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;background:#555;color:#fff;font-weight:bold;">${isPanelCollapsed ? '+' : '−'}</button>
-                </div>
-            </div>
-            <div id="auto-panel-content" style="display:${isPanelCollapsed ? 'none' : 'block'};">
-            <div style="font-size:12px;margin-bottom:4px;">${t('level')}: <span id="auto-level" style="color:#4CAF50;font-weight:bold;">...</span></div>
-            <div style="font-size:12px;margin-bottom:8px;">${t('stage')}: <span id="auto-stage" style="color:#FFC107;font-weight:bold;">...</span></div>
-
-            <div style="border-top:1px solid #444;padding-top:8px;">
-                <div style="font-size:12px;margin-bottom:4px;"><strong>${t('map')}</strong></div>
-                <select id="map-select" style="width:100%;padding:4px;border-radius:4px;background:#222;color:#fff;border:1px solid #555;font-size:12px;">
-                    <option value="">${t('loading')}</option>
-                </select>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;"><span style="font-size:11px;">${t('autoMap')}</span><button id="auto-map-toggle-btn" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;font-size:11px;">ON</button></div>
-            </div>
-
-            <div style="border-top:1px solid #444;padding-top:8px;margin-top:8px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                    <strong style="font-size:12px;">${t('autoEvents')}</strong>
-                    <button id="event-toggle-btn" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;font-size:11px;">ON</button>
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                    <strong style="font-size:12px;">${t('petFeed')}</strong>
-                    <button id="pet-toggle-btn" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;font-size:11px;">ON</button>
-                </div>
-                <div style="font-size:11px;margin-bottom:6px;">${t('apples')}: <span id="pet-apples" style="color:#9E9E9E;font-weight:bold;">${cachedPetApples}</span></div>
-
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                    <strong style="font-size:12px;">${t('petEvolve')}</strong>
-                    <button id="evolve-toggle-btn" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;font-size:11px;">ON</button>
-                </div>
-                <div style="font-size:11px;margin-bottom:6px;display:flex;justify-content:space-between;">
-                    <span>${t('petLevel')}: <span id="pet-lvl" style="color:#03A9F4;font-weight:bold;">${cachedPetLevel}</span></span>
-                    <span id="evolve-status" style="color:#9E9E9E;font-weight:bold;">...</span>
-                </div>
-
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <strong style="font-size:12px;">${t('dailyClaim')}</strong>
-                    <button id="daily-toggle-btn" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;font-size:11px;">ON</button>
-                </div>
-                <div style="font-size:11px;margin-top:3px;">${t('petDaily')}: <span id="daily-left" style="color:#9E9E9E;font-weight:bold;">...</span></div>
-                <div style="font-size:11px;margin-top:3px;">${t('weekDaily')}: <span id="daily-v2-left" style="color:#9E9E9E;font-weight:bold;">...</span></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:7px;">
-                    <strong style="font-size:12px;">${t('onlineChest')}</strong>
-                    <button id="chest-toggle-btn" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;font-size:11px;">ON</button>
-                </div>
-                <div style="font-size:11px;margin-top:3px;">${t('status')}: <span id="chest-status" style="color:#9E9E9E;font-weight:bold;">...</span></div>
-            </div>
-
-            <div style="border-top:1px solid #444;padding-top:8px;margin-top:8px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                    <strong style="font-size:12px;">${t('mining')}</strong>
-                    <button id="mining-toggle-btn" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;font-size:11px;">ON</button>
-                </div>
-                <div style="font-size:11px;margin-bottom:3px;">${t('resource')}: <span id="mining-resource" style="color:#03A9F4;font-weight:bold;">...</span></div>
-                <div style="font-size:11px;margin-bottom:3px;">${t('left')}: <span id="mining-left" style="color:#FF9800;font-weight:bold;">...</span></div>
-                <div style="font-size:11px;">${t('status')}: <span id="mining-status" style="color:#9E9E9E;font-weight:bold;">...</span></div>
-                <label style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;font-size:11px;gap:8px;">${t('miningMode')}
-                    <select id="mining-mode" style="background:#222;color:#fff;border:1px solid #555;border-radius:4px;padding:3px;">
-                        <option value="rotate"${miningControlMode === 'rotate' ? ' selected' : ''}>${t('miningRotate')}</option>
-                        <option value="built-in"${miningControlMode === 'built-in' ? ' selected' : ''}>${t('miningBuiltIn')}</option>
-                    </select>
-                </label>
-                <div id="mining-mode-hint" style="font-size:10px;color:#FFC107;margin-top:3px;display:${miningControlMode === 'built-in' ? 'block' : 'none'};">${t('miningBuiltInHint')}</div>
-            </div>
-
-            <div id="drop-warning-row" style="border-top:1px solid #444;padding-top:8px;margin-top:8px;font-size:11px;color:#FF9800;display:${dropAlertCount ? 'flex' : 'none'};justify-content:space-between;gap:8px;">
-                <span id="drop-warning">${t('dropsWarning', { n: dropAlertCount })}</span>
-                <button id="drop-dismiss" title="${t('dropsClear')}" style="border:0;background:#555;color:#fff;border-radius:3px;cursor:pointer;">×</button>
-            </div>
-
-            <details id="adventure-settings" style="border-top:1px solid #444;padding-top:8px;margin-top:8px;font-size:12px;">
-                <summary style="cursor:pointer;font-weight:bold;">${t('adventure')}</summary>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
-                    <span>${t('adventure')}</span><button id="adventure-toggle-btn" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;font-size:11px;">ON</button>
-                </div>
-                <label style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;">${t('adventureFloor')}
-                    <select id="adventure-floor" style="background:#222;color:#fff;border:1px solid #555;border-radius:4px;padding:3px;">${Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}"${adventureFarmFloor === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select>
-                </label>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
-                    <span>${t('adventureFlawless')}</span><button id="adventure-flawless-btn" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;font-size:11px;">OFF</button>
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
-                    <span>${t('adventureChallenges')}</span><button id="adventure-challenges-btn" style="padding:3px 8px;cursor:pointer;border:none;border-radius:4px;font-weight:bold;font-size:11px;">OFF</button>
-                </div>
-                <label style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;">${t('adventureAttempts')}
-                    <select id="adventure-attempts" style="background:#222;color:#fff;border:1px solid #555;border-radius:4px;padding:3px;">${[1, 2, 3].map(n => `<option value="${n}"${adventureMaxAttempts === n ? ' selected' : ''}>${n}</option>`).join('')}</select>
-                </label>
-                <label style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;">${t('adventureTier')}
-                    <input id="adventure-tier" type="number" min="1" max="20" value="${adventureMaxTier}" style="width:45px;background:#222;color:#fff;border:1px solid #555;border-radius:4px;padding:3px;">
-                </label>
-                <label style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;">${t('adventureChance')}
-                    <input id="adventure-chance" type="number" min="0" max="100" step="5" value="${adventureMinChance}" style="width:45px;background:#222;color:#fff;border:1px solid #555;border-radius:4px;padding:3px;">%
-                </label>
-            </details>
-            </div>
-        `;
-        Object.assign(panel.style, {
-            position: 'fixed', bottom: '10px', left: '10px', background: 'rgba(30,30,30,0.92)', color: '#fff',
-            padding: '10px 15px', borderRadius: '8px', border: '1px solid #444', zIndex: '2147483646',
-            pointerEvents: 'auto', fontFamily: 'Arial,sans-serif', boxShadow: '0 4px 6px rgba(0,0,0,0.3)', minWidth: '245px',
-            maxHeight: 'calc(100vh - 20px)', overflowY: 'auto'
-        });
-
-        const host = document.body || document.documentElement;
-        host.appendChild(panel);
-
-        document.getElementById('panel-collapse-btn').addEventListener('click', () => {
-            isPanelCollapsed = !isPanelCollapsed;
-            localStorage.setItem('idleRPGMU_panel_collapsed', isPanelCollapsed);
-            document.getElementById('auto-panel-content').style.display = isPanelCollapsed ? 'none' : 'block';
-            updateToggleUI();
-        });
-        document.getElementById('auto-toggle-btn').addEventListener('click', () => { isEnabled = !isEnabled; localStorage.setItem('idleRPGMU_auto_enabled', isEnabled); updateToggleUI(); });
-        document.getElementById('auto-map-toggle-btn').addEventListener('click', () => {
-            isAutoMapEnabled = !isAutoMapEnabled;
-            localStorage.setItem('idleRPGMU_auto_map', isAutoMapEnabled);
-            if (isAutoMapEnabled) refreshMapSelect();
-            updateToggleUI();
-        });
-        document.getElementById('mining-toggle-btn').addEventListener('click', () => { isMiningEnabled = !isMiningEnabled; localStorage.setItem('idleRPGMU_mining_enabled', isMiningEnabled); if (!isMiningEnabled) { miningCycleStep = 0; miningMode = null; } updateToggleUI(); });
-        document.getElementById('mining-mode').addEventListener('change', e => {
-            miningControlMode = e.target.value;
-            localStorage.setItem('idleRPGMU_mining_mode', miningControlMode);
-            miningCycleStep = 0; miningMode = null;
-            document.getElementById('mining-mode-hint').style.display = miningControlMode === 'built-in' ? 'block' : 'none';
-        });
-        document.getElementById('drop-dismiss').addEventListener('click', () => {
-            dropAlertCount = 0; localStorage.setItem('idleRPGMU_drop_alert', '0'); updateDropWarningUI();
-        });
-        document.getElementById('event-toggle-btn').addEventListener('click', () => { isEventAutoEnabled = !isEventAutoEnabled; localStorage.setItem('idleRPGMU_event_enabled', isEventAutoEnabled); updateToggleUI(); });
-        document.getElementById('chest-toggle-btn').addEventListener('click', () => { isChestEnabled = !isChestEnabled; localStorage.setItem('idleRPGMU_chest_enabled', isChestEnabled); updateToggleUI(); updateChestUI(); });
-        document.getElementById('pet-toggle-btn').addEventListener('click', () => { isPetFeedEnabled = !isPetFeedEnabled; localStorage.setItem('idleRPGMU_pet_feed_enabled', isPetFeedEnabled); updateToggleUI(); });
-        document.getElementById('daily-toggle-btn').addEventListener('click', () => { isDailyClaimEnabled = !isDailyClaimEnabled; localStorage.setItem('idleRPGMU_daily_enabled', isDailyClaimEnabled); updateToggleUI(); });
-        document.getElementById('evolve-toggle-btn').addEventListener('click', () => { isEvolveEnabled = !isEvolveEnabled; localStorage.setItem('idleRPGMU_evolve_enabled', isEvolveEnabled); updateToggleUI(); });
-        document.getElementById('adventure-toggle-btn').addEventListener('click', () => { isAdventureEnabled = !isAdventureEnabled; localStorage.setItem('idleRPGMU_adventure_enabled', isAdventureEnabled); updateToggleUI(); });
-        document.getElementById('adventure-flawless-btn').addEventListener('click', () => { isFlawlessEnabled = !isFlawlessEnabled; localStorage.setItem('idleRPGMU_adventure_flawless', isFlawlessEnabled); updateToggleUI(); });
-        document.getElementById('adventure-challenges-btn').addEventListener('click', () => { isAdventureChallengesEnabled = !isAdventureChallengesEnabled; localStorage.setItem('idleRPGMU_adventure_challenges', isAdventureChallengesEnabled); adventureLastChallengeCheck = 0; updateToggleUI(); });
-        document.getElementById('adventure-floor').addEventListener('change', e => { adventureFarmFloor = Number(e.target.value); localStorage.setItem('idleRPGMU_adventure_floor', adventureFarmFloor); });
-        document.getElementById('adventure-attempts').addEventListener('change', e => { adventureMaxAttempts = Number(e.target.value); localStorage.setItem('idleRPGMU_adventure_attempts', adventureMaxAttempts); });
-        document.getElementById('adventure-tier').addEventListener('change', e => { adventureMaxTier = Math.min(20, Math.max(1, Number(e.target.value) || 1)); e.target.value = adventureMaxTier; localStorage.setItem('idleRPGMU_adventure_tier', adventureMaxTier); });
-        document.getElementById('adventure-chance').addEventListener('change', e => { adventureMinChance = Math.min(100, Math.max(0, Number(e.target.value) || 0)); e.target.value = adventureMinChance; localStorage.setItem('idleRPGMU_adventure_chance', adventureMinChance); });
-        document.getElementById('map-select').addEventListener('change', (e) => {
-            localStorage.setItem('idleRPGMU_map', e.target.value);
-            isAutoMapEnabled = false; localStorage.setItem('idleRPGMU_auto_map', 'false'); updateToggleUI();
-        });
-        document.getElementById('lang-toggle-btn').addEventListener('click', () => {
-            currentLang = currentLang === 'ru' ? 'en' : 'ru'; localStorage.setItem('idleRPGMU_lang', currentLang); createUI(); refreshMapSelect();
-        });
-
-        updateToggleUI();
-    }
-
-    function ensurePanel() {
-        if (!document.getElementById('idle-auto-panel')) {
-            console.log('🔧 Panel not found, recreating...');
-            createUI(); refreshMapSelect();
-        }
-    }
-
-    function updateToggleUI() {
-        const updateBtn = (id, isOn, colorOn, colorOff) => {
-            const btn = document.getElementById(id);
-            if (btn) { btn.textContent = isOn ? t('on') : t('off'); btn.style.background = isOn ? colorOn : colorOff; btn.style.color = 'white'; }
-        };
-        updateBtn('auto-toggle-btn', isEnabled, '#4CAF50', '#f44336');
-        updateBtn('auto-map-toggle-btn', isAutoMapEnabled, '#4CAF50', '#f44336');
-        const collapse = document.getElementById('panel-collapse-btn');
-        if (collapse) {
-            collapse.textContent = isPanelCollapsed ? '+' : '−';
-            collapse.title = t(isPanelCollapsed ? 'expand' : 'collapse');
-            collapse.setAttribute('aria-expanded', String(!isPanelCollapsed));
-        }
-        updateBtn('mining-toggle-btn', isMiningEnabled, '#03A9F4', '#f44336');
-        updateBtn('event-toggle-btn', isEventAutoEnabled, '#FF9800', '#f44336');
-        updateBtn('chest-toggle-btn', isChestEnabled, '#FFC107', '#f44336');
-        updateBtn('pet-toggle-btn', isPetFeedEnabled, '#E91E63', '#f44336');
-        updateBtn('daily-toggle-btn', isDailyClaimEnabled, '#FFC107', '#f44336');
-        updateBtn('evolve-toggle-btn', isEvolveEnabled, '#9C27B0', '#f44336');
-        updateBtn('adventure-toggle-btn', isAdventureEnabled, '#4CAF50', '#f44336');
-        updateBtn('adventure-flawless-btn', isFlawlessEnabled, '#9C27B0', '#f44336');
-        updateBtn('adventure-challenges-btn', isAdventureChallengesEnabled, '#FF9800', '#f44336');
-        const tl = document.getElementById('lang-toggle-btn');
-        if (tl) tl.textContent = currentLang.toUpperCase();
-    }
-
-    // ==========================================
-    // 5. УТИЛИТЫ / UTILS
-    // ==========================================
-    function getMapEntries() {
-        const dialog = document.querySelector(SELECTOR_MAP_DIALOG);
-        if (!dialog || !isVisible(dialog)) return [];
-        return [...dialog.querySelectorAll('button.destination-map')].map(b => {
-            const aria = b.getAttribute('aria-label') || '';
-            const name = b.querySelector('.map-title i')?.textContent.trim() || aria.split(',')[0].trim();
-            // Travel cooldown also disables a button, but does not lock its map.
-            return { name, unlocked: !b.classList.contains('locked') };
-        }).filter(entry => entry.name);
-    }
-
-    function refreshMapSelect() {
-        const entries = getMapEntries();
-        const maps = entries.filter(entry => entry.unlocked).map(entry => entry.name);
-        if (maps.length === 0) return;
-        let saved = getSelectedMap();
-        if (isAutoMapEnabled) {
-            const latest = maps[maps.length - 1];
-            if (latest !== saved) {
-                saved = latest;
-                localStorage.setItem('idleRPGMU_map', latest);
-            }
-        }
-        const sel = document.getElementById('map-select');
-        if (!sel) { mapDiscovered = true; return; }
-        const existing = Array.from(sel.options).map(o => o.value).filter(v => v);
-        const same = existing.length === maps.length && existing.every((v, i) => v === maps[i]);
-        if (!same) {
-            sel.innerHTML = '';
-            maps.forEach(name => { const opt = document.createElement('option'); opt.value = name; opt.textContent = name; sel.appendChild(opt); });
-        }
-        if (!maps.includes(saved)) {
-            const opt = document.createElement('option'); opt.value = saved; opt.textContent = saved + ' (' + t('unavailable') + ')';
-            sel.appendChild(opt);
-        }
-        sel.value = saved;
-        mapDiscovered = true;
-    }
-
-    function getSelectedMap() { return localStorage.getItem('idleRPGMU_map') || 'Icarus'; }
-
-    function updateStatusUI(level, stage) {
-        const l = document.getElementById('auto-level'); if (l) l.textContent = level;
-        const s = document.getElementById('auto-stage'); if (s) s.textContent = stage;
-    }
-    
-    function updateMiningUI(resourceLabel, status, leftText) {
-        const r = document.getElementById('mining-resource'); if (r) r.textContent = resourceLabel;
-        const l = document.getElementById('mining-left'); if (l && leftText !== undefined) l.textContent = leftText;
-        const s = document.getElementById('mining-status'); if (s) s.textContent = status;
-    }
-
-    function updateDropWarningUI() {
-        const row = document.getElementById('drop-warning-row');
-        const label = document.getElementById('drop-warning');
-        if (row) row.style.display = dropAlertCount ? 'flex' : 'none';
-        if (label) label.textContent = t('dropsWarning', { n: dropAlertCount });
-    }
-
-    function getLevel() {
-        for (const el of document.querySelectorAll(SELECTOR_LEVEL)) {
-            const m = el.textContent.match(/(?:Level|Уровень)\s*(\d+)/i);
-            if (m) return m[1];
-        }
-        const adventureHeader = adventureRoot()?.querySelector('[class*="__top"]');
-        const adventureLevel = adventureHeader?.textContent.match(/(?:Level|Уровень)\s*(\d+)/i);
-        if (adventureLevel) return adventureLevel[1];
-        return '?';
-    }
-
-    function closeOwnedDialog(dialog) {
-        const close = dialog?.querySelector('button[aria-label="Close"], button[aria-label="Закрыть"], button[class*="__close"]');
-        if (close && isVisible(close)) close.click();
-    }
-
-    function mapTick() {
-        const dialog = document.querySelector(SELECTOR_MAP_DIALOG);
-        if (dialog && isVisible(dialog)) {
-            refreshMapSelect();
-            const desired = getSelectedMap();
-            const maps = [...dialog.querySelectorAll('button.destination-map')];
-            const target = maps.find(b => (b.querySelector('.map-title i')?.textContent.trim() || (b.getAttribute('aria-label') || '').split(',')[0].trim()) === desired);
-            if (target && !target.disabled && !target.classList.contains('selected')) {
-                target.click();
-                return 'MAP: ' + desired;
-            }
-            if (mapDialogOwned) { closeOwnedDialog(dialog); mapDialogOwned = false; }
-            return 'MAP: ' + desired + (target?.classList.contains('selected') ? ' ✓' : ' ?');
-        }
-        mapDialogOwned = false;
-
-        const desired = getSelectedMap();
-        const arenaLabel = document.querySelector('.arena[aria-label]')?.getAttribute('aria-label') || '';
-        const current = arenaLabel.replace(/^(?:Hunting in|Охота в)\s+/i, '');
-        if (current === desired && mapDiscovered) return 'MAP: ' + desired + ' ✓';
-        if (Date.now() - mapLastOpenAttempt < 5000) return 'MAP: ' + desired + ' ?';
-        const launcher = document.querySelector(SELECTOR_MAP_LAUNCHER);
-        if (launcher && !launcher.disabled) {
-            launcher.click(); mapDialogOwned = true; mapLastOpenAttempt = Date.now();
-            return 'MAP: ' + desired + ' …';
-        }
-        return 'MAP: ' + desired + ' ?';
-    }
-
-    function isVisible(el) {
+    function visible(el) {
         if (!el) return false;
-        const rect = el.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) return false;
-        const s = window.getComputedStyle(el);
-        return s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0';
+        const r = el.getBoundingClientRect?.();
+        if (r && (!r.width || !r.height)) return false;
+        const style = window.getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden';
     }
-
-    function formatMs(ms) {
-        const totalSec = Math.max(0, Math.floor(ms / 1000));
-        const h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60), s = totalSec % 60;
-        if (currentLang === 'ru') { return h > 0 ? `${h}ч ${m}м` : (m > 0 ? `${m}м ${s}с` : `${s}с`); }
-        else { return h > 0 ? `${h}h ${m}m` : (m > 0 ? `${m}m ${s}s` : `${s}s`); }
+    function gameButtons() {
+        return [...document.querySelectorAll('button')].filter(b => !b.closest('#idle-auto-panel') && visible(b));
     }
-
-    function formatClock(ms) {
-        const totalSec = Math.max(0, Math.floor(ms / 1000));
-        const h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60), s = totalSec % 60;
-        return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    function button(pattern, root = document) {
+        return [...root.querySelectorAll('button')].find(b => visible(b)
+            && !b.closest('#idle-auto-panel')
+            && pattern.test((b.getAttribute('aria-label') || b.textContent || '').trim()));
     }
-
-    function parseTimeText(txt) {
-        if (!txt) return 0;
-        const t2 = txt.toLowerCase(); let ms = 0;
-        const d = t2.match(/(\d+)\s*(?:day|дн|д(?=\s|$))/);
-        const h = t2.match(/(\d+)\s*(?:hour|hr\b|h\b|час|ч(?=\s|$))/);
-        const m = t2.match(/(\d+)\s*(?:minute|min\b|m\b|мин|м(?=\s|$))/);
-        const s = t2.match(/(\d+)\s*(?:second|sec\b|s\b|сек|с(?=\s|$))/);
-        if (d) ms += parseInt(d[1], 10) * 86400000;
-        if (h) ms += parseInt(h[1], 10) * 3600000;
-        if (m) ms += parseInt(m[1], 10) * 60000;
-        if (s) ms += parseInt(s[1], 10) * 1000;
-        return ms;
+    function heading(pattern) {
+        return [...document.querySelectorAll('h1,h2,h3')].find(h => visible(h) && pattern.test(h.textContent.trim()));
     }
+    function adventure() {
+        const h = heading(/^(?:Floor|Этаж)\s+\d+$/i);
+        return h ? h.closest('[aria-label="Adventure"]') || h.closest('main') || document.body : null;
+    }
+    function hasManualPanel() {
+        return [...document.querySelectorAll('dialog[open], [role="dialog"]')].some(visible)
+            || !!button(/^Close(?: Pet panel| Daily Reward| Online Chest| System Navigation)?$|^Закрыть$/i);
+    }
+    function openTask(name, control) {
+        if (!control || !visible(control) || hasManualPanel()) return false;
+        control.click(); owned = name; openedAt = Date.now(); lastAction = Date.now(); return true;
+    }
+    function closeTask(control) {
+        if (control && visible(control)) control.click();
+        owned = null; lastAction = Date.now();
+    }
+    function due(name, interval) { return Date.now() - checkedAt[name] >= interval; }
+    function clock(text) {
+        const m = text.match(/(\d{1,3}):(\d{2}):(\d{2})/);
+        return m ? (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])) * 1000 : 0;
+    }
+    function format(ms) {
+        const s = Math.max(0, Math.ceil(ms / 1000));
+        return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+    function setStatus(s) { status = s; const el = document.getElementById('auto-stage'); if (el) el.textContent = s; }
+    function setText(id, value) { const el = document.getElementById(id); if (el) el.textContent = value; }
 
-    function readMiningTimer() {
-        const timerEl = document.querySelector(SELECTOR_MINING_TIMER); if (!timerEl) return null;
-        let elapsedMs = 0, remainingMs = 0;
-        timerEl.querySelectorAll('span').forEach(span => {
-            const label = (span.childNodes[0] && span.childNodes[0].textContent || '').toLowerCase();
-            const strong = span.querySelector('strong'); if (!strong) return;
-            const val = parseTimeText(strong.textContent);
-            if (label.includes('elapsed')) elapsedMs = val;
-            else if (label.includes('remaining')) remainingMs = val;
+    function createPanel() {
+        document.getElementById('idle-auto-panel')?.remove();
+        const panel = document.createElement('div'); panel.id = 'idle-auto-panel';
+        Object.assign(panel.style, { position: 'fixed', bottom: '10px', left: '10px', zIndex: '2147483646',
+            background: 'rgba(25,25,30,.95)', color: 'white', padding: '10px', border: '1px solid #555',
+            borderRadius: '8px', font: '12px Arial,sans-serif', minWidth: '245px', maxHeight: 'calc(100vh - 20px)', overflowY: 'auto' });
+        const toggle = (id, label) => `<div style="display:flex;justify-content:space-between;align-items:center;margin:5px 0;gap:8px"><span>${tr(label)}</span><button type="button" id="${id}" style="border:0;border-radius:4px;padding:3px 8px;cursor:pointer;color:white">ON</button></div>`;
+        panel.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <strong>${tr('title')}</strong><span><button id="lang-btn" type="button">${lang.toUpperCase()}</button>
+            <button id="auto-btn" type="button">ON</button><button id="collapse-btn" type="button" aria-controls="auto-content" aria-expanded="${!collapsed}">${collapsed ? '+' : '−'}</button></span></div>
+            <div id="auto-content" style="display:${collapsed ? 'none' : 'block'}">
+            <div style="margin-top:7px">${tr('stage')}: <b id="auto-stage">${status}</b></div>
+            <div style="margin-top:7px">${tr('map')}: <select id="map-select" style="width:100%;background:#222;color:white"><option value="">…</option></select></div>
+            ${toggle('map-btn', 'autoMap')}
+            <label>${tr('floor')}: <select id="floor-select">${Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}"${farmFloor === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+            ${toggle('flawless-btn', 'flawless')}${toggle('missions-btn', 'missions')}${toggle('collections-btn', 'collections')}
+            ${toggle('wheel-btn', 'wheel')}${toggle('blood-castle-btn', 'bloodCastle')}
+            ${toggle('world-boss-btn', 'worldBoss')}${toggle('challenges-btn', 'challenges')}
+            ${toggle('reset-btn', 'reset')}
+            <div style="display:flex;justify-content:space-between"><label>${tr('attempts')}: <select id="attempts-select">${[1, 2, 3].map(n => `<option${maxAttempts === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+            <label>${tr('chance')}: <input id="chance-input" type="number" min="0" max="100" value="${minChance}" style="width:40px">%</label></div>
+            ${toggle('pet-btn', 'pet')}<div id="pet-status">…</div>
+            ${toggle('daily-btn', 'daily')}<div id="daily-status">…</div>
+            ${toggle('chest-btn', 'chest')}<div id="chest-status">…</div>
+            ${toggle('mining-btn', 'mining')}<div style="font-size:10px;color:#ffca28">${tr('miningHint')}</div>
+            </div>`;
+        (document.body || document.documentElement).appendChild(panel);
+        const bindings = [
+            ['auto-btn', 'auto_enabled', () => enabled, v => enabled = v],
+            ['map-btn', 'auto_map', () => autoMap, v => autoMap = v],
+            ['flawless-btn', 'adventure_flawless', () => flawless, v => flawless = v],
+            ['missions-btn', 'adventure_missions', () => missions, v => missions = v],
+            ['collections-btn', 'adventure_collections', () => collections, v => collections = v],
+            ['wheel-btn', 'adventure_wheel', () => wheel, v => wheel = v],
+            ['blood-castle-btn', 'adventure_blood_castle', () => bloodCastle, v => bloodCastle = v],
+            ['world-boss-btn', 'adventure_world_boss', () => worldBoss, v => worldBoss = v],
+            ['reset-btn', 'adventure_reset', () => autoReset, v => autoReset = v],
+            ['challenges-btn', 'adventure_challenges', () => challenges, v => challenges = v],
+            ['pet-btn', 'pet_feed_enabled', () => pet, v => pet = v],
+            ['daily-btn', 'daily_enabled', () => daily, v => daily = v],
+            ['chest-btn', 'chest_enabled', () => chest, v => chest = v],
+            ['mining-btn', 'mining_enabled', () => mining, v => mining = v]
+        ];
+        for (const [id, key, get, set] of bindings) {
+            document.getElementById(id).addEventListener('click', () => { set(!get()); save(key, get()); paint(); });
+        }
+        document.getElementById('collapse-btn').addEventListener('click', () => {
+            collapsed = !collapsed; save('panel_collapsed', collapsed);
+            document.getElementById('auto-content').style.display = collapsed ? 'none' : 'block'; paint();
         });
-        return { elapsedMs, remainingMs };
+        document.getElementById('lang-btn').addEventListener('click', () => {
+            lang = lang === 'ru' ? 'en' : 'ru'; save('lang', lang); createPanel();
+        });
+        document.getElementById('map-select').addEventListener('change', e => {
+            selectedMap = e.target.value; save('map', selectedMap);
+            autoMap = false; save('auto_map', false); checkedAt.maps = 0; paint();
+        });
+        document.getElementById('floor-select').addEventListener('change', e => {
+            farmFloor = Number(e.target.value); save('adventure_floor', farmFloor);
+        });
+        document.getElementById('attempts-select').addEventListener('change', e => {
+            maxAttempts = Number(e.target.value); save('adventure_attempts', maxAttempts);
+        });
+        document.getElementById('chance-input').addEventListener('change', e => {
+            minChance = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+            e.target.value = minChance; save('adventure_chance', minChance);
+        });
+        paint(); updateMapSelect();
+    }
+    function paint() {
+        const states = { 'auto-btn': enabled, 'map-btn': autoMap, 'flawless-btn': flawless,
+            'missions-btn': missions, 'collections-btn': collections, 'wheel-btn': wheel,
+            'blood-castle-btn': bloodCastle, 'world-boss-btn': worldBoss,
+            'reset-btn': autoReset, 'challenges-btn': challenges, 'pet-btn': pet,
+            'daily-btn': daily, 'chest-btn': chest, 'mining-btn': mining };
+        for (const [id, value] of Object.entries(states)) {
+            const el = document.getElementById(id);
+            if (el) { el.textContent = tr(value ? 'on' : 'off'); el.style.background = value ? '#388e3c' : '#b43d3d'; }
+        }
+        const collapse = document.getElementById('collapse-btn');
+        if (collapse) { collapse.textContent = collapsed ? '+' : '−'; collapse.title = tr(collapsed ? 'expand' : 'collapse'); collapse.setAttribute('aria-expanded', String(!collapsed)); }
     }
 
-    function getTabBtn(name) {
-        const btns = document.querySelectorAll('nav.activity-switch button');
-        for (const b of btns) { if ((b.textContent || '').trim().toLowerCase().includes(name)) return b; }
-        return null;
+    function mapButtons() {
+        return gameButtons().filter(b => /(?:unlock Reset|откр.*сброс|Reset\s*\d+)/i.test(b.getAttribute('aria-label') || '')
+            && /(?:Available|Current|Locked|Доступ|Текущ|Закрыт)/i.test(b.getAttribute('aria-label') || ''));
     }
-    function isTabActive(btn) { return btn ? (btn.getAttribute('aria-pressed') === 'true' || btn.classList.contains('active')) : false; }
-
-    function findButtonIn(container, text) {
-        const btns = container.querySelectorAll('button');
-        for (const b of btns) { if ((b.textContent || '').trim().toLowerCase().includes(text.toLowerCase())) return b; }
-        return null;
+    function mapName(b) {
+        return (b.getAttribute('aria-label') || '').split(',')[0].trim()
+            || b.querySelector('i')?.textContent.trim() || '';
     }
-
-    // ==========================================
-    // 6. АВТО-ИВЕНТЫ / AUTO EVENTS
-    // ==========================================
-    function getEventNameFromModal(modal) {
-        const small = modal.querySelector('small'); if (small && small.textContent.trim()) return small.textContent.trim();
-        const cls = modal.className || ''; const m = cls.match(/([A-Z][a-zA-Z]+)-module/);
-        if (m) return m[1].replace(/([A-Z])/g, ' $1').trim(); return null;
+    function updateMapSelect() {
+        const maps = mapButtons().filter(b => !/Locked|Закрыт/i.test(b.getAttribute('aria-label') || ''));
+        if (!maps.length) return;
+        if (autoMap) { selectedMap = mapName(maps[maps.length - 1]); save('map', selectedMap); }
+        const select = document.getElementById('map-select'); if (!select) return;
+        const names = maps.map(mapName);
+        if (names.join('|') !== [...select.options].map(o => o.value).join('|')) {
+            select.replaceChildren(...names.map(name => { const o = document.createElement('option'); o.value = o.textContent = name; return o; }));
+        }
+        if (!names.includes(selectedMap) && selectedMap) { const o = document.createElement('option'); o.value = o.textContent = selectedMap; select.appendChild(o); }
+        select.value = selectedMap;
     }
-
-    function getTicketCountForEvent(eventName) {
-        if (!eventName) return 0;
-        const tickets = document.querySelectorAll(SELECTOR_TICKETS);
-        for (const tt of tickets) {
-            const title = tt.getAttribute('title') || tt.getAttribute('aria-label') || '';
-            if (title.toLowerCase().includes(eventName.toLowerCase())) { const b = tt.querySelector('b'); return b ? parseInt(b.textContent, 10) || 0 : 0; }
-        }
-        return 0;
-    }
-
-    function findEventModal() {
-        const all = Array.from(document.querySelectorAll(SELECTOR_EVENT_MODAL)).filter(m => isVisible(m));
-        if (all.length === 0) return null;
-        for (const m of all) { const h2 = m.querySelector('h2'); const title = h2 ? h2.textContent.trim() : ''; if (/exp applied/i.test(title)) return { modal: m, state: 'exp_applied', title }; }
-        for (const m of all) { const h2 = m.querySelector('h2'); const title = h2 ? h2.textContent.trim() : ''; if (/complete/i.test(title)) return { modal: m, state: 'complete', title }; }
-        for (const m of all) {
-            const text = m.textContent || ''; const h2 = m.querySelector('h2'); const title = h2 ? h2.textContent.trim() : '';
-            if (/registration is now open/i.test(text)) return { modal: m, state: 'open', title };
-            if (/registration unavailable/i.test(text)) return { modal: m, state: 'unavailable', title };
-            if (/event concluded/i.test(text)) return { modal: m, state: 'concluded', title };
-        }
-        return null;
-    }
-
-    function tryHandleEvent() {
-        if (!isEventAutoEnabled) return null;
-        const found = findEventModal();
-        if (!found) { if (eventClaimStep !== 0 && !document.querySelector(SELECTOR_EVENT_MODAL)) eventClaimStep = 0; return null; }
-        const { modal, state, title } = found;
-        const eventName = getEventNameFromModal(modal) || 'Event';
-
-        if (state === 'exp_applied') {
-            if (eventClaimStep < 2) {
-                const contBtn = findButtonIn(modal, 'Continue');
-                if (contBtn && !contBtn.disabled) { contBtn.click(); eventClaimStep = 2; return `✅ ${t('continueEvt')}: ${eventName}`; }
+    function mapTask() {
+        const maps = mapButtons();
+        if (maps.length) {
+            updateMapSelect();
+            const target = maps.find(b => mapName(b) === selectedMap);
+            const current = maps.find(b => /Current|Текущ/i.test(b.getAttribute('aria-label') || ''));
+            if (target && target !== current && !target.disabled && !/Locked|Закрыт/i.test(target.getAttribute('aria-label') || '')) {
+                target.click(); checkedAt.maps = Date.now(); owned = null; lastAction = Date.now();
+                return tr('mapTravel', { name: selectedMap });
             }
-            return `⏳ ${eventName}: ${t('expApplied')}`;
-        }
-
-        if (state === 'complete') {
-            if (eventClaimStep === 0) {
-                const claimBtn = findButtonIn(modal, 'Claim EXP') || findButtonIn(modal, 'Claim Reward')
-                    || (() => { const btns = modal.querySelectorAll('button'); for (const b of btns) { const txt = (b.textContent || '').trim(); if (/^claim\s+/i.test(txt) && !/claim later/i.test(txt)) return b; } return null; })();
-                if (claimBtn && !claimBtn.disabled) { claimBtn.click(); eventClaimStep = 1; return `💰 ${t('claim')}: ${eventName}`; }
-                eventClaimStep = 2;
-            }
-            if (eventClaimStep === 1) eventClaimStep = 2;
-            if (eventClaimStep === 2) {
-                const returnBtn = findButtonIn(modal, 'Return to Hunting') || findButtonIn(modal, 'Return to Hunt') || findButtonIn(modal, 'Return');
-                if (returnBtn && !returnBtn.disabled) { returnBtn.click(); eventClaimStep = 0; return `🏹 ${t('hunt')}: ${eventName}`; }
-                const laterBtn = findButtonIn(modal, 'Claim Later') || findButtonIn(modal, 'Close');
-                if (laterBtn && !laterBtn.disabled) { laterBtn.click(); eventClaimStep = 0; return `⏭️ ${eventName} (${t('later')})`; }
-                return `⏳ ${eventName}: ${t('waitBtn')}`;
-            }
-        }
-
-        if (state === 'open' && eventClaimStep === 0) {
-            const tickets = getTicketCountForEvent(eventName);
-            if (tickets > 0) {
-                const regBtn = findButtonIn(modal, 'Register Now');
-                if (regBtn && !regBtn.disabled) { regBtn.click(); return `🎫 ${t('reg')}: ${eventName} (${tickets})`; }
-            } else {
-                const laterBtn = findButtonIn(modal, 'Maybe Later');
-                if (laterBtn && !laterBtn.disabled) { laterBtn.click(); return `⏭️ ${eventName} (0)`; }
-            }
-        }
-
-        if ((state === 'unavailable' || state === 'concluded') && eventClaimStep === 0) {
-            const laterBtn = findButtonIn(modal, 'Maybe Later') || findButtonIn(modal, 'Close');
-            if (laterBtn && !laterBtn.disabled) { laterBtn.click(); return `⏭️ ${eventName} (${state})`; }
-        }
-        return null;
-    }
-
-    // ==========================================
-    // 7. ПИТОМЕЦ И ЕЖЕДНЕВКИ / PET & DAILY
-    // ==========================================
-    function updatePetUI() {
-        const applesEl = document.getElementById('pet-apples');
-        const lvlEl = document.getElementById('pet-lvl'), evoEl = document.getElementById('evolve-status');
-        
-        const isPanelOpen = document.querySelector(SELECTOR_PET_PANEL);
-
-        // Если панель открыта — читаем из DOM и обновляем кэш
-        if (isPanelOpen) {
-            const balanceEl = document.querySelector(SELECTOR_PET_BALANCE);
-            if (balanceEl && applesEl) {
-                const spans = balanceEl.querySelectorAll('span b');
-                if (spans.length >= 2) {
-                    const costMatch = spans[0].textContent.match(/\d+/), availMatch = spans[1].textContent.match(/\d+/);
-                    if (costMatch && availMatch) {
-                        const cost = parseInt(costMatch[0], 10), avail = parseInt(availMatch[0], 10);
-                        cachedPetApples = `${avail} / ${cost}`;
-                        localStorage.setItem('idleRPGMU_pet_apples', cachedPetApples);
-                        applesEl.textContent = cachedPetApples;
-                        applesEl.style.color = avail >= cost ? '#4CAF50' : '#FF9800';
-                    }
-                }
-            }
-
-            const identityEl = document.querySelector(SELECTOR_PET_IDENTITY);
-            if (identityEl && lvlEl) {
-                const match = identityEl.textContent.match(/(\d+)\s*\/\s*100/);
-                if (match) {
-                    cachedPetLevel = match[1];
-                    localStorage.setItem('idleRPGMU_pet_lvl', cachedPetLevel);
-                    lvlEl.textContent = cachedPetLevel;
-                }
-            }
-        } else {
-            // Если панель закрыта — восстанавливаем из кэша
-            if (applesEl) { applesEl.textContent = cachedPetApples; applesEl.style.color = '#9E9E9E'; }
-            if (lvlEl) { lvlEl.textContent = cachedPetLevel; }
-        }
-
-        if (cachedPetLevel === '100' && applesEl) {
-            applesEl.textContent = t('mastered'); applesEl.style.color = '#9E9E9E';
-        }
-        if (!lvlEl || !evoEl) return;
-
-        if (!isEvolveEnabled) {
-            evoEl.textContent = t('off'); evoEl.style.color = '#9E9E9E'; return;
-        }
-
-        const clockEl = document.querySelector(SELECTOR_PET_INCUBATION);
-        if (clockEl) {
-            const match = clockEl.textContent.match(/(\d{1,3}):(\d{2}):(\d{2})/);
-            if (match) {
-                const remainingMs = (Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3])) * 1000;
-                if (Date.now() - lastEvolveParse > 10000 || !evolveFinishTime) {
-                    evolveFinishTime = Date.now() + remainingMs;
-                    localStorage.setItem('idleRPGMU_evolve_finish', evolveFinishTime);
-                    lastEvolveParse = Date.now();
-                }
-            }
-            evoEl.textContent = `${t('incubating')} ${clockEl.textContent.trim()}`; evoEl.style.color = '#FF9800';
-        } else {
-            const evoSection = document.querySelector(SELECTOR_PET_EVOLUTION);
-            const btn = evoSection?.querySelector('button');
-            if (btn && !btn.disabled) {
-                evoEl.textContent = t('ready'); evoEl.style.color = '#4CAF50';
-            } else if (evolveFinishTime > Date.now()) {
-                evoEl.textContent = `${t('incubating')} ${formatClock(evolveFinishTime - Date.now())}`;
-                evoEl.style.color = '#FF9800';
-            } else if (evolveFinishTime > 0) {
-                evoEl.textContent = t('ready'); evoEl.style.color = '#4CAF50';
-            } else if (evoSection) {
-                evoEl.textContent = t('waitBtn'); evoEl.style.color = '#9E9E9E';
-            } else { evoEl.textContent = '—'; evoEl.style.color = '#9E9E9E'; }
-        }
-    }
-
-    function updateDailyUI() {
-        const el = document.getElementById('daily-left');
-        const v2 = document.getElementById('daily-v2-left');
-        if (!el || !v2) return;
-
-        if (!isDailyClaimEnabled) {
-            el.textContent = v2.textContent = t('off');
-            el.style.color = v2.style.color = '#9E9E9E'; return;
-        }
-
-        const v2Dialog = document.querySelector(SELECTOR_DAILY_V2_DIALOG);
-        const available = v2Dialog?.querySelector('article[data-state="AVAILABLE"] button:not([disabled])');
-        v2.textContent = available ? t('dailyReady')
-            : dailyV2FinishTime > Date.now() ? formatClock(dailyV2FinishTime - Date.now())
-                : dailyV2FinishTime ? t('dailyReady') : '...';
-        v2.style.color = available ? '#4CAF50' : '#FF9800';
-
-        const claimSection = document.querySelector(SELECTOR_DAILY_SECTION);
-        
-        if (claimSection) {
-            const btn = claimSection.querySelector('button');
-            if (btn && !btn.disabled) { el.textContent = t('dailyReady'); el.style.color = '#4CAF50'; return; }
-            const b = claimSection.querySelector('b');
-            if (b) {
-                const match = b.textContent.match(/(\d{2}:\d{2}:\d{2})/);
-                if (match) { el.textContent = match[1]; el.style.color = '#FF9800'; return; }
-            }
-        }
-
-        // Таймер из памяти (если закрыто)
-        if (dailyFinishTime > 0) {
-            const left = dailyFinishTime - Date.now();
-            if (left > 0) { el.textContent = formatClock(left); el.style.color = '#FF9800'; }
-            else { el.textContent = t('dailyReady'); el.style.color = '#4CAF50'; }
-        } else { el.textContent = '...'; el.style.color = '#9E9E9E'; }
-    }
-
-    function updateChestUI() {
-        const status = document.getElementById('chest-status');
-        if (!status) return;
-        if (!isChestEnabled) { status.textContent = t('off'); status.style.color = '#9E9E9E'; return; }
-        const entry = document.querySelector(SELECTOR_CHEST_ENTRY);
-        const label = entry?.getAttribute('aria-label') || '';
-        const remaining = label.match(/\b\d{1,2}:\d{2}\b/);
-        const limit = chestLimitRecheckAt > Date.now() || /5\s*\/\s*5/.test(label);
-        status.textContent = limit ? t('chestLimit') : entry?.classList.contains('available') ? t('dailyReady') : remaining?.[0] || '...';
-        status.style.color = entry?.classList.contains('available') && !limit ? '#4CAF50' : '#FF9800';
-    }
-
-    function petTick() {
-        if (!isPetFeedEnabled || cachedPetLevel === '100') return null;
-        const feedBtn = document.querySelector(SELECTOR_PET_FEED);
-        if (feedBtn && !feedBtn.disabled && isVisible(feedBtn)) { feedBtn.click(); return t('feeding'); }
-        return null;
-    }
-
-    function evolveTick() {
-        if (!isEvolveEnabled) return null;
-        const evoSection = document.querySelector(SELECTOR_PET_EVOLUTION);
-        const clockEl = document.querySelector(SELECTOR_PET_INCUBATION);
-
-        if (clockEl) {
-            const match = clockEl.textContent.match(/(\d{2}):(\d{2}):(\d{2})/);
-            if (match) {
-                const remainingMs = (parseInt(match[1], 10) * 3600 + parseInt(match[2], 10) * 60 + parseInt(match[3], 10)) * 1000;
-                if (remainingMs > 1000) {
-                    if (Date.now() - lastEvolveParse > 10000 || evolveFinishTime === 0) {
-                        evolveFinishTime = Date.now() + remainingMs;
-                        localStorage.setItem('idleRPGMU_evolve_finish', evolveFinishTime.toString());
-                        lastEvolveParse = Date.now();
-                    }
-                } else {
-                    evolveFinishTime = 0; localStorage.setItem('idleRPGMU_evolve_finish', '0');
-                }
-            }
-        }
-
-        if (evoSection) {
-            const btn = evoSection.querySelector('button');
-            const timeReached = (evolveFinishTime > 0 && Date.now() >= evolveFinishTime);
-            if (btn && !btn.disabled && isVisible(btn)) {
-                if (timeReached || evolveFinishTime === 0 || !clockEl) {
-                    btn.click(); evolveFinishTime = 0; localStorage.setItem('idleRPGMU_evolve_finish', '0');
-                    return t('evolving');
-                }
-            }
-        }
-        
-        if (!evoSection) {
-            const identityEl = document.querySelector(SELECTOR_PET_IDENTITY);
-            if (identityEl && identityEl.textContent.includes('100 / 100')) {
-                const allButtons = document.querySelectorAll('.Pets-module__wel0pa__shell button, .Pets-module__wel0pa__identity button');
-                for (let btn of allButtons) {
-                    const txt = (btn.textContent || '').toLowerCase();
-                    if ((txt.includes('evolve') || txt.includes('ascend')) && !btn.disabled) { btn.click(); return t('evolving'); }
-                }
-            }
-        }
-        return null;
-    }
-
-    function dailyTick() {
-        if (!isDailyClaimEnabled) return null;
-        const claimSection = document.querySelector(SELECTOR_DAILY_SECTION);
-        if (!claimSection) return null;
-
-        const b = claimSection.querySelector('b'), btn = claimSection.querySelector('button');
-        if (b && b.textContent.includes('Next in')) {
-            const match = b.textContent.match(/(\d{2}):(\d{2}):(\d{2})/);
-            if (match) {
-                const remainingMs = (parseInt(match[1], 10) * 3600 + parseInt(match[2], 10) * 60 + parseInt(match[3], 10)) * 1000;
-                if (remainingMs > 1000) {
-                    if (Date.now() - lastDailyParse > 10000 || dailyFinishTime === 0) {
-                        dailyFinishTime = Date.now() + remainingMs;
-                        localStorage.setItem('idleRPGMU_daily_finish', dailyFinishTime.toString());
-                        lastDailyParse = Date.now();
-                    }
-                } else {
-                    dailyFinishTime = 0; localStorage.setItem('idleRPGMU_daily_finish', '0');
-                }
-            }
-        }
-
-        const timeReached = (dailyFinishTime > 0 && Date.now() >= dailyFinishTime);
-        if (btn && !btn.disabled && isVisible(btn)) {
-            if (timeReached || dailyFinishTime === 0 || !b) {
-                btn.click(); dailyFinishTime = 0; localStorage.setItem('idleRPGMU_daily_finish', '0');
-                return t('dailyClaiming');
-            }
-        }
-        return null;
-    }
-
-    function dailyV2Tick() {
-        if (!isDailyClaimEnabled) return null;
-        const dialog = document.querySelector(SELECTOR_DAILY_V2_DIALOG);
-        if (dialog && isVisible(dialog)) {
-            const countdown = dialog.querySelector('[class*="__countdown"]')?.textContent.match(/(\d{1,3}):(\d{2}):(\d{2})/);
-            if (countdown) {
-                const ms = (Number(countdown[1]) * 3600 + Number(countdown[2]) * 60 + Number(countdown[3])) * 1000;
-                dailyV2FinishTime = Date.now() + ms;
-                localStorage.setItem('idleRPGMU_daily_v2_finish', dailyV2FinishTime);
-            }
-            const claim = dialog.querySelector('article[data-state="AVAILABLE"] button:not([disabled])');
-            if (claim && isVisible(claim)) {
-                claim.click(); dailyV2FinishTime = 0;
-                localStorage.setItem('idleRPGMU_daily_v2_finish', '0');
-                return t('dailyClaiming') + ' V2';
-            }
-            if (dailyV2Owned) { closeOwnedDialog(dialog); dailyV2Owned = false; }
+            if (owned === 'maps') closeTask(button(/^Close$|^Закрыть$/i));
+            checkedAt.maps = Date.now();
             return null;
         }
-        dailyV2Owned = false;
-        if (dailyV2FinishTime > Date.now() + 1000) return null;
-        if (Date.now() - dailyV2LastCheck < (dailyV2FinishTime ? 30000 : PET_CHECK_INTERVAL)) return null;
-        const entry = document.querySelector(SELECTOR_DAILY_V2_ENTRY);
-        if (!entry || !isVisible(entry)) return null;
-        entry.click(); dailyV2Owned = true; dailyV2LastCheck = Date.now();
-        return t('dailyClaiming') + ' V2 …';
+        if (owned === 'maps') {
+            if (Date.now() - openedAt > 8000) { owned = null; checkedAt.maps = Date.now(); }
+            return tr('mapOpen');
+        }
+        if (!due('maps', CHECK.maps)) return null;
+        const open = button(/^Maps$|^Карты$/i);
+        return openTask('maps', open) ? tr('mapOpen') : null;
     }
 
-    function eventRewardsTick() {
-        if (!isEventAutoEnabled) return null;
-        const dialog = document.querySelector(SELECTOR_EVENT_REWARDS_DIALOG);
-        if (dialog && isVisible(dialog)) {
-            const claim = dialog.querySelector('button[class*="__claim"]:not([disabled])');
-            if (claim && isVisible(claim)) { claim.click(); return t('claim') + ' EXP'; }
-            if (eventRewardsOwned) { closeOwnedDialog(dialog); eventRewardsOwned = false; }
-            return null;
+    function floorTask() {
+        const root = adventure(); if (!root) return tr('unsupported');
+        const current = Number(heading(/^(?:Floor|Этаж)\s+\d+$/i)?.textContent.match(/\d+/)?.[0]);
+        const label = b => b.getAttribute('aria-label') || b.textContent || '';
+        const floorButtons = gameButtons().filter(b => /^(?:Floor|Этаж)\s+\d+\b/i.test(label(b)));
+        if (!floorButtons.length || !Number.isInteger(current)) return tr('waiting');
+        const floors = floorButtons.map(b => ({ button: b, number: Number(label(b).match(/\d+/)?.[0]),
+            flawless: /Flawless victory|Без потерь/i.test(label(b)) }));
+        const target = floors.find(f => f.number === farmFloor);
+        const missing = flawless && target && !target.button.disabled
+            ? floors.filter(f => f.number < current && f.number <= farmFloor && !f.flawless && !f.button.disabled)
+                .sort((a, b) => a.number - b.number)[0] : null;
+        const desired = missing || (target && !target.button.disabled ? target : null);
+        const climb = !desired;
+        if (desired && desired.number !== current && Date.now() - lastAction > 1500) {
+            desired.button.click(); lastAction = Date.now();
+            return missing ? tr('replay', { n: desired.number }) : tr('hold', { n: desired.number });
         }
-        eventRewardsOwned = false;
-        if (Date.now() - eventRewardsLastCheck < 60000) return null;
-        const entry = document.querySelector(SELECTOR_EVENT_REWARDS_ENTRY);
-        if (!entry || !entry.className.includes('__pending') || !isVisible(entry)) return null;
-        entry.click(); eventRewardsOwned = true; eventRewardsLastCheck = Date.now();
-        return t('claim') + ' EXP …';
+        const mode = button(climb ? /^Climb$|^Подъём$/i : /^Hold$|^Удерживать$/i, root);
+        if (mode && mode.getAttribute('aria-pressed') !== 'true' && Date.now() - lastAction > 1500) {
+            mode.click(); lastAction = Date.now();
+        }
+        return missing ? tr('replay', { n: desired.number }) : climb ? tr('climb', { n: farmFloor }) : tr('hold', { n: farmFloor });
     }
 
-    function onlineChestTick() {
-        const dialog = document.querySelector(SELECTOR_CHEST_DIALOG);
-        if (!isChestEnabled) {
-            if (dialog && chestOwned) dialog.querySelector('button.armory-close')?.click();
-            chestOwned = false;
-            return null;
+    function tabPanel(tab) {
+        for (let node = tab?.parentElement; node && node !== document.body; node = node.parentElement) {
+            if (node.querySelectorAll('[role="tab"]').length >= 4 && node.querySelectorAll('button').length >= 6
+                && [...node.querySelectorAll('button')].some(b => /^(Close|Закрыть)$/i.test((b.getAttribute('aria-label') || b.textContent).trim()))) return node;
         }
-        if (dialog && isVisible(dialog)) {
-            const claim = dialog.querySelector('button.online-chest-claim');
-            const count = dialog.querySelector('dl dd')?.textContent || '';
-            if (/5\s*\/\s*5/.test(count)) {
-                chestLimitRecheckAt = Date.now() + 10 * 60 * 1000;
-                if (chestOwned) {
-                    dialog.querySelector('button.armory-close')?.click();
-                    chestOwned = false;
+        return tab?.closest('dialog,[role="dialog"]') || null;
+    }
+
+    function missionsTask() {
+        if (!missions) return null;
+        // The small mission card exposes a Claim button without opening a panel.
+        const card = button(/^Mission\s+\d+\s*\/\s*10|^Задание\s+\d+\s*\/\s*10/i);
+        let quick = null;
+        for (let node = card?.parentElement, depth = 0; node && depth < 4; node = node.parentElement, depth++) {
+            const buttons = [...node.querySelectorAll('button')];
+            quick = buttons.find(b => b !== card && /^(Claim|Забрать)$/i.test((b.getAttribute('aria-label') || b.textContent).trim()));
+            if (quick) break;
+        }
+        if (quick && !quick.disabled && visible(quick)
+            && Date.now() - lastAction > 1500) {
+            quick.click(); lastAction = Date.now(); return tr('claim', { name: tr('missions') });
+        }
+        const selected = [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
+            .find(b => /^(Missions|Задания)$/i.test(b.textContent.trim()));
+        if (selected) {
+            const panel = tabPanel(selected);
+            const claim = panel && button(/^(Claim|Забрать|Prize for \d+ missions)$/i, panel);
+            if (claim && !claim.disabled && Date.now() - lastAction > 1500) {
+                claim.click(); lastAction = Date.now(); return tr('claim', { name: tr('missions') });
+            }
+            if (owned === 'missions') closeTask(panel && button(/^Close$|^Закрыть$/i, panel));
+            checkedAt.missions = Date.now(); return null;
+        }
+        if (owned === 'missions') { if (Date.now() - openedAt > 8000) owned = null; return tr('checking', { name: tr('missions') }); }
+        if (!due('missions', CHECK.missions)) return null;
+        return openTask('missions', card) ? tr('checking', { name: tr('missions') }) : null;
+    }
+
+    function collectionsTask() {
+        if (!collections) return null;
+        const title = heading(/^Collections$|^Коллекции$/i);
+        if (title) {
+            const panel = title.closest('dialog,[role="dialog"]') || title.parentElement?.parentElement;
+            if (!panel || !button(/^Close$|^Закрыть$/i, panel)) return null;
+            const allSets = button(/^All sets$|^Все наборы$/i, panel);
+            if (owned === 'collections' && allSets
+                && (allSets.getAttribute('aria-pressed') === 'false' || allSets.getAttribute('aria-selected') === 'false')
+                && Date.now() - lastAction > 1500) {
+                allSets.click(); lastAction = Date.now();
+                return tr('checking', { name: tr('collections') });
+            }
+            const claims = panel && [...panel.querySelectorAll('button')].filter(b =>
+                /^(Claim|Claim reward|Забрать|Получить)$/i.test((b.getAttribute('aria-label') || b.textContent).trim())
+                && !b.disabled && visible(b));
+            if (claims?.length && collectionClicks < 20 && Date.now() - lastAction > 1500) {
+                claims[0].click(); collectionClicks++; lastAction = Date.now();
+                return tr('claim', { name: tr('collections') });
+            }
+            if (owned === 'collections' && (!claims?.length || collectionClicks >= 20)) {
+                const close = panel && button(/^Close(?: Collections)?$|^Закрыть$/i, panel);
+                closeTask(close); collectionRetryAt = Date.now() + 60000;
+            }
+            return owned === 'collections' ? tr('checking', { name: tr('collections') }) : null;
+        }
+        if (owned === 'collections') {
+            if (Date.now() - openedAt > 8000) { owned = null; collectionRetryAt = Date.now() + 60000; }
+            return tr('checking', { name: tr('collections') });
+        }
+        if (Date.now() < collectionRetryAt) return null;
+        const entry = gameButtons().find(b => {
+            const name = `${b.getAttribute('aria-label') || ''} ${b.textContent || ''}`;
+            return /Collections|Коллекции/i.test(name) && /Claim|Забрать|Получить/i.test(b.textContent || '');
+        });
+        if (!entry || !openTask('collections', entry)) return null;
+        collectionClicks = 0;
+        return tr('checking', { name: tr('collections') });
+    }
+
+    function wheelTask() {
+        if (!wheel) return null;
+        const title = heading(/^Wheel of Fortune$|^Колесо удачи$/i);
+        if (title) {
+            const panel = title.closest('dialog,[role="dialog"]') || title.parentElement?.parentElement;
+            if (!panel || !button(/^Close$|^Закрыть$/i, panel)) return null;
+            const info = panel.textContent || '';
+            // The game explicitly labels these as earned, free spins. Never use a paid control.
+            const free = /Free spins only|Только бесплатные вращения/i.test(info);
+            const remaining = Number((info.match(/Spins today\s*(\d+)|Вращени[йя] сегодня\s*(\d+)/i) || []).slice(1).find(Boolean));
+            const claim = button(/^Claim$|^Забрать$/i, panel);
+            if (claim && !claim.disabled && Date.now() - lastAction > 1500) {
+                claim.click(); lastAction = Date.now(); return tr('claim', { name: tr('wheel') });
+            }
+            const spin = button(/^Spin$|^Крутить$/i, panel);
+            if (free && remaining > 0 && spin && !spin.disabled && Date.now() - lastWheelAt > 8000
+                && Date.now() - lastAction > 1500) {
+                lastWheelAt = Date.now(); spin.click(); lastAction = Date.now();
+                return tr('checking', { name: tr('wheel') });
+            }
+            if (owned === 'wheel' && remaining === 0 && Date.now() - lastWheelAt > 8000) {
+                closeTask(button(/^Close$|^Закрыть$/i, panel)); wheelRetryAt = Date.now() + 30000;
+            }
+            return owned === 'wheel' ? tr('checking', { name: tr('wheel') }) : null;
+        }
+        if (owned === 'wheel') {
+            if (Date.now() - openedAt > 30000) { owned = null; wheelRetryAt = Date.now() + 30000; }
+            return tr('checking', { name: tr('wheel') });
+        }
+        if (Date.now() < wheelRetryAt) return null;
+        const entry = gameButtons().find(b => /Wheel of Fortune|Колесо удачи/i.test(b.getAttribute('aria-label') || b.textContent)
+            && /Spins:\s*[1-9]\d*|Вращени[йя]:\s*[1-9]\d*/i.test(b.textContent || ''));
+        return openTask('wheel', entry) ? tr('checking', { name: tr('wheel') }) : null;
+    }
+
+    function bloodCastleTask() {
+        if (!bloodCastle) return null;
+        const title = heading(/^Blood Castle (?:Complete|Ended)$|^Кровавый замок.*(?:заверш|окончен)/i);
+        if (title) {
+            const panel = title.closest('dialog,[role="dialog"]') || title.parentElement;
+            if (!panel || !/Pending Experience|Ожидающ.*опыт/i.test(panel.textContent || '')) return null;
+            const claim = button(/^Claim EXP$|^Забрать опыт$/i, panel);
+            if (claim && !claim.disabled && Date.now() - lastAction > 1500) {
+                claim.click(); lastAction = Date.now();
+                return tr('claim', { name: tr('bloodCastle') });
+            }
+            if (claim?.disabled && /Reset your character/i.test(panel.textContent || '')
+                && Date.now() >= bloodCastleRetryAt && Date.now() - lastAction > 1500) {
+                const later = button(/^Claim Later$|^Забрать позже$/i, panel);
+                if (later && !later.disabled) {
+                    later.click(); lastAction = Date.now(); bloodCastleRetryAt = Date.now() + 30000;
+                    return tr('checking', { name: tr('bloodCastle') });
                 }
+            }
+            return owned === 'bloodCastle' ? tr('checking', { name: tr('bloodCastle') }) : null;
+        }
+        if (owned === 'bloodCastle') {
+            if (Date.now() - openedAt > 10000) { owned = null; bloodCastleRetryAt = Date.now() + 30000; }
+            return tr('checking', { name: tr('bloodCastle') });
+        }
+        if (Date.now() < bloodCastleRetryAt) return null;
+        // A finished result is shown by the game itself. Registration is handled separately
+        // only after its entry cost and current controls have been verified.
+        return null;
+    }
+
+    function worldBossTask() {
+        if (!worldBoss) return null;
+        const title = heading(/^World boss$|^Мировой босс$/i);
+        if (title) {
+            const section = title.parentElement;
+            if (!section || !/Three attacks per account daily|Три атаки.*в день/i.test(section.textContent || '')) return null;
+            const claim = button(/^Claim\b|^Забрать\b/i, section);
+            if (claim && !claim.disabled && Date.now() - lastAction > 1500) {
+                claim.click(); lastAction = Date.now();
+                return tr('claim', { name: tr('worldBoss') });
+            }
+            const attack = button(/^Attack\s*[·-]|^Атаковать\b/i, section);
+            const label = attack?.getAttribute('aria-label') || attack?.textContent || '';
+            const remaining = Number((label.match(/(\d+)\s*\/\s*3\s*$/) || [])[1]);
+            if (worldPending !== null && remaining < worldPending) worldPending = null;
+            if (worldPending !== null && Date.now() - lastWorldAttackAt > 20000) worldPending = null;
+            if (remaining > 0 && attack && !attack.disabled && worldPending === null
+                && Date.now() - lastWorldAttackAt > 3000 && Date.now() - lastAction > 1500) {
+                worldPending = remaining; lastWorldAttackAt = Date.now();
+                attack.click(); lastAction = Date.now();
+                return tr('checking', { name: tr('worldBoss') });
+            }
+            if (owned === 'worldBoss' && remaining === 0) {
+                const panel = title.closest('dialog,[role="dialog"]') || heading(/^Idle dashboard$/i)?.parentElement?.parentElement;
+                closeTask(panel && button(/^Close$|^Закрыть$/i, panel));
+                checkedAt.worldBoss = Date.now();
+            }
+            return owned === 'worldBoss' ? tr('checking', { name: tr('worldBoss') }) : null;
+        }
+        if (owned === 'worldBoss') {
+            if (Date.now() - openedAt > 10000) { owned = null; checkedAt.worldBoss = Date.now(); }
+            return tr('checking', { name: tr('worldBoss') });
+        }
+        if (!due('worldBoss', CHECK.worldBoss)) return null;
+        const entry = gameButtons().find(b => /^World boss\b|^Мировой босс\b/i.test((b.getAttribute('aria-label') || b.textContent).trim()));
+        return openTask('worldBoss', entry) ? tr('checking', { name: tr('worldBoss') }) : null;
+    }
+
+    function attemptsUsed(kind) {
+        return Number(localStorage.getItem(`idleRPGMU_adventure_${kind}_${new Date().toISOString().slice(0, 10)}`)) || 0;
+    }
+    function currentLevel() {
+        const character = button(/^Character$|^Персонаж$/i);
+        for (let node = character, depth = 0; node && depth < 4; node = node.parentElement, depth++) {
+            const summary = node.textContent || '';
+            if (summary.length > 500) break;
+            const match = summary.match(/(?:Level|Уровень)\s*(\d{1,3})\b/i);
+            if (match) return Number(match[1]);
+        }
+        return null;
+    }
+    function resetTask() {
+        if (!autoReset) return null;
+        const reset = button(/^Reset at Lv\.\s*400\b|^Сброс.*400\b/i);
+        if (reset) {
+            if (!reset.disabled && Date.now() - lastResetAt > 5000) {
+                lastResetAt = Date.now(); reset.click(); lastAction = Date.now();
+                return tr('claim', { name: tr('reset') });
+            }
+            if (owned === 'reset' && Date.now() - lastResetAt > 1500) closeTask(button(/^Close$|^Закрыть$/i));
+            checkedAt.reset = Date.now(); return null;
+        }
+        if (owned === 'reset') {
+            if (Date.now() - openedAt > 10000) { owned = null; checkedAt.reset = Date.now(); }
+            return tr('checking', { name: tr('reset') });
+        }
+        const level = currentLevel();
+        if (level !== null && level < 400) return null;
+        if (level === null && !due('reset', CHECK.reset)) return null;
+        if (Date.now() - lastResetAt < 5000) return null;
+        return openTask('reset', button(/^Character$|^Персонаж$/i)) ? tr('checking', { name: tr('reset') }) : null;
+    }
+    function challengeTask() {
+        if (!challenges) return null;
+        const selected = [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
+            .find(b => /^(Challenges|Испытания)$/i.test(b.textContent.trim()));
+        if (selected) {
+            const panel = tabPanel(selected);
+            for (const kind of ['Dungeon', 'Boss']) {
+                if (attemptsUsed(kind) >= maxAttempts) continue;
+                const h = [...(panel?.querySelectorAll('h2,h3') || [])].find(el =>
+                    new RegExp(`^${kind}$`, 'i').test(el.textContent.trim()));
+                let section = h?.closest('section') || null;
+                if (section && [...section.querySelectorAll('h2,h3')].some(other =>
+                    other !== h && /^(Dungeon|Boss)$/i.test(other.textContent.trim()))) section = null;
+                for (let node = h?.parentElement, depth = 0; !section && node && depth < 3; node = node.parentElement, depth++) {
+                    if (/Attempts today/i.test(node.textContent || '') && button(/^Start tier\s*\d+/i, node)
+                        && ![...node.querySelectorAll('h2,h3')].some(other => other !== h && /^(Dungeon|Boss)$/i.test(other.textContent.trim()))) section = node;
+                }
+                if (!section) continue;
+                const remaining = Number((section.textContent.match(/Attempts today:?\s*(\d+)\s+of\s+\d+/i) || [])[1]);
+                const pending = challengePending[kind];
+                if (pending && remaining < pending.remaining) challengePending[kind] = null;
+                else if (pending && Date.now() - pending.at < 20000) continue;
+                else if (pending) {
+                    challengePending[kind] = null;
+                    checkedAt.challenges = Date.now();
+                    continue;
+                }
+                const chance = Number((section.textContent.match(/(?:Win chance|Шанс победы)[^\d]*(\d+(?:[.,]\d+)?)\s*%/i) || [])[1]?.replace(',', '.'));
+                const start = button(/^Start tier\s*\d+|^Начать.*\d+/i, section);
+                const tier = Number((start?.getAttribute('aria-label') || start?.textContent || '').match(/\d+/)?.[0]);
+                if (!start || start.disabled || remaining < 1 || !Number.isFinite(chance) || chance < minChance
+                    || !tier || Date.now() - lastAction < 1500) continue;
+                const key = `idleRPGMU_adventure_${kind}_${new Date().toISOString().slice(0, 10)}`;
+                localStorage.setItem(key, attemptsUsed(kind) + 1);
+                challengePending[kind] = { remaining, at: Date.now() };
+                start.click(); lastAction = Date.now(); checkedAt.challenges = Date.now();
+                return tr('challenge', { name: kind });
+            }
+            if (owned === 'challenges' && Object.values(challengePending).some(Boolean))
+                return tr('checking', { name: tr('challenges') });
+            if (owned === 'challenges') closeTask(panel && button(/^Close$|^Закрыть$/i, panel));
+            checkedAt.challenges = Date.now(); return null;
+        }
+        if (owned === 'challenges') { if (Date.now() - openedAt > 8000) owned = null; return tr('checking', { name: tr('challenges') }); }
+        if (!due('challenges', CHECK.challenges)) return null;
+        return openTask('challenges', button(/^Challenges(?:\s+\d+\/\d+)?$|^Испытания$/i))
+            ? tr('checking', { name: tr('challenges') }) : null;
+    }
+
+    function petTask() {
+        if (!pet) return null;
+        const close = button(/^Close Pet panel$|^Закрыть питомца$/i);
+        if (close) {
+            const panel = close.closest('dialog,[role="dialog"]') || close.parentElement?.parentElement?.parentElement || document;
+            const text = panel.textContent || '';
+            const m = text.match(/Combined Daily Claim[^\d]*(?:Next in\s*)?(\d{1,3}:\d{2}:\d{2})/i);
+            if (m) { petDue = Date.now() + clock(m[1]); save('daily_finish', petDue); }
+            const dailySection = [...panel.querySelectorAll('div,section')].find(el =>
+                /^Combined Daily Claim/i.test(el.textContent.trim().slice(0, 40)) && el.querySelector('button'));
+            const claim = dailySection?.querySelector('button');
+            if (claim && /Claim|Забрать/i.test(claim.textContent) && !claim.disabled && Date.now() - lastAction > 1500) {
+                claim.click(); lastAction = Date.now(); return tr('claim', { name: tr('pet') });
+            }
+            const level = Number((text.match(/Level\s+(\d+)\s*\/\s*100/i) || [])[1]);
+            const feed = button(/^Feed|^Кормить/i, panel);
+            if (level < 100 && feed && !feed.disabled && Date.now() - lastAction > 1500) {
+                feed.click(); lastAction = Date.now(); return tr('claim', { name: tr('pet') });
+            }
+            const evolve = button(/^Evolve|^Эволюция/i, panel);
+            if (level === 100 && !/Evolution in progress|Инкубация/i.test(text) && evolve && !evolve.disabled && Date.now() - lastAction > 1500) {
+                evolve.click(); lastAction = Date.now(); return tr('claim', { name: tr('pet') });
+            }
+            if (owned === 'pet') closeTask(close);
+            checkedAt.pet = Date.now(); return null;
+        }
+        if (owned === 'pet') { if (Date.now() - openedAt > 8000) owned = null; return tr('checking', { name: tr('pet') }); }
+        if (!due('pet', petDue && petDue <= Date.now() ? 30000 : CHECK.pet)) return null;
+        return openTask('pet', button(/^Pet System$|^Система питомцев$/i)) ? tr('checking', { name: tr('pet') }) : null;
+    }
+
+    function dailyTask() {
+        if (!daily) return null;
+        const close = button(/^Close Daily Reward$|^Закрыть ежедневную награду$/i);
+        if (close) {
+            const panel = close.closest('dialog,[role="dialog"]') || close.parentElement?.parentElement?.parentElement || document;
+            const m = (panel.textContent || '').match(/Next Reward\s*(\d{1,3}:\d{2}:\d{2})/i);
+            if (m) { dailyDue = Date.now() + clock(m[1]); save('daily_v2_finish', dailyDue); }
+            const claim = button(/^Claim(?: Day \d+)?$|^Забрать/i, panel);
+            if (claim && !claim.disabled && Date.now() - lastAction > 1500) {
+                claim.click(); lastAction = Date.now(); return tr('claim', { name: tr('daily') });
+            }
+            if (owned === 'daily') closeTask(close);
+            checkedAt.daily = Date.now(); return null;
+        }
+        if (owned === 'daily') { if (Date.now() - openedAt > 8000) owned = null; return tr('checking', { name: tr('daily') }); }
+        const readyForCheck = dailyDue > 0 && dailyDue <= Date.now() && checkedAt.daily < dailyDue;
+        if (!readyForCheck && !due('daily', CHECK.daily)) return null;
+        return openTask('daily', button(/^Daily Reward$|^Ежедневная награда$/i)) ? tr('checking', { name: tr('daily') }) : null;
+    }
+
+    function chestEntry() {
+        return button(/^Online Chest(?:\s*[·:]\s*(?:\d{1,2}:\d{2}|Claim|Ready))?$|^Онлайн сундук/i);
+    }
+    function chestTask() {
+        if (!chest) return null;
+        const close = button(/^Close Online Chest$|^Закрыть сундук$/i);
+        if (close) {
+            const panel = close.closest('dialog,[role="dialog"]') || close.parentElement?.parentElement?.parentElement || document;
+            const text = panel.textContent || '';
+            if (/5\s*\/\s*5/.test(text)) {
+                chestLimitRecheck = Date.now() + 10 * 60000;
+                if (owned === 'chest') closeTask(close);
                 return null;
             }
-            chestLimitRecheckAt = 0;
-            if (claim && !claim.disabled && isVisible(claim)) {
-                if (Date.now() - chestLastClaimAt < 15000) return t('chestWaiting');
-                chestLastClaimAt = Date.now();
-                claim.click();
-                return t('chestClaiming');
+            const claim = button(/^Claim\s*[\d,. ]*\s*Zen$|^Забрать\s*[\d,. ]+/i, panel);
+            if (claim && !claim.disabled && Date.now() - chestClaimAt > 15000) {
+                chestClaimAt = Date.now(); claim.click(); lastAction = Date.now();
+                return tr('claim', { name: tr('chest') });
             }
-            if (chestOwned && (claim && !dialog.querySelector('.online-chest-large.available')
-                || Date.now() - chestOpenedAt > 15000)) {
-                const close = dialog.querySelector('button.armory-close');
-                if (close && isVisible(close)) close.click();
-                chestOwned = false;
-            }
-            return chestOwned ? t('chestWaiting') : null;
+            if (owned === 'chest' && (!/Chest Available|Сундук доступен/i.test(text) || Date.now() - openedAt > 15000)) closeTask(close);
+            return owned === 'chest' ? tr('checking', { name: tr('chest') }) : null;
         }
-        if (chestOwned && Date.now() - chestOpenedAt < 3000) return t('chestWaiting');
-        chestOwned = false;
-        if (chestLimitRecheckAt > Date.now()) return null;
-        if (Date.now() - chestLastClaimAt < 15000) return null;
-        const entry = document.querySelector(SELECTOR_CHEST_ENTRY);
-        if (!entry?.classList.contains('available') || !isVisible(entry)) return null;
-        if ([...document.querySelectorAll('dialog[open], [role="dialog"]')].some(isVisible)
-            || document.querySelector(SELECTOR_PET_PANEL)) return null;
-        entry.click(); chestOwned = true; chestOpenedAt = Date.now();
-        return t('chestOpening');
+        if (owned === 'chest' && Date.now() - openedAt < 3000) return tr('checking', { name: tr('chest') });
+        if (owned === 'chest') owned = null;
+        if (Date.now() < Math.max(chestLimitRecheck, chestClaimAt + 15000)) return null;
+        const entry = chestEntry();
+        if (!entry || /\d{1,2}:\d{2}/.test(entry.textContent) || /5\s*\/\s*5/.test(entry.textContent)) return null;
+        return openTask('chest', entry) ? tr('checking', { name: tr('chest') }) : null;
     }
 
-    function dropScanTick() {
-        const modal = document.querySelector(SELECTOR_IDLE_MODAL);
-        if (modal && isVisible(modal)) {
-            if (!dropScanOwned) return null; // Leave the user's dashboard untouched.
-            if (Date.now() - dropScanStarted > 15000) {
-                closeOwnedDialog(modal); dropScanOwned = false; dropLastCheck = Date.now(); return null;
+    function miningTask() {
+        if (!mining) return null;
+        const renew = [...document.querySelectorAll('input[type="checkbox"]')].find(input =>
+            /Renew every 6 hours/i.test(input.getAttribute('aria-label') || input.closest('label')?.textContent || ''));
+        if (renew) {
+            if (miningSavePending) {
+                if (Date.now() - lastAction < 500) return tr('checking', { name: tr('mining') });
+                const saveButton = button(/^Save$|^Сохранить$/i);
+                if (saveButton && !saveButton.disabled) saveButton.click();
+                miningSavePending = false; lastAction = Date.now();
+                return tr('checking', { name: tr('mining') });
             }
-            const dropsTab = modal.querySelectorAll('nav button')[2];
-            if (!dropsTab) return t('dropsChecking');
-            if (dropsTab.getAttribute('aria-pressed') !== 'true') {
-                dropsTab.click(); return t('dropsChecking');
-            }
-            const body = modal.querySelector('[class*="IdlePanel-module__"][class*="__body"]');
-            if (!body?.querySelector('h3')) return t('dropsChecking');
-            const lines = [...body.querySelectorAll('[class*="IdlePanel-module__"][class*="__line"]')];
-            const signature = line => {
-                const item = line.querySelector('strong')?.textContent || '';
-                const when = line.querySelector('small')?.textContent || '';
-                const result = line.querySelector('b')?.textContent || '';
-                return `${item}|${when}|${result}`;
-            };
-            const previous = localStorage.getItem('idleRPGMU_drop_seen');
-            if (lines.length) {
-                const end = previous ? lines.findIndex(line => signature(line) === previous) : -1;
-                // If the previous entry rolled out of the 40-row history, rebaseline instead of reporting old losses.
-                const newLines = end >= 0 ? lines.slice(0, end) : [];
-                const lost = newLines.filter(line => line.querySelector('b[data-warn="true"]')).length;
-                if (lost) {
-                    dropAlertCount += lost;
-                    localStorage.setItem('idleRPGMU_drop_alert', dropAlertCount);
-                    updateDropWarningUI();
-                }
-                localStorage.setItem('idleRPGMU_drop_seen', signature(lines[0]));
-            }
-            closeOwnedDialog(modal); dropScanOwned = false; dropLastCheck = Date.now();
-            return lostStatus();
+            if (!renew.checked && !miningSavePending) { renew.click(); miningSavePending = true; lastAction = Date.now(); return tr('checking', { name: tr('mining') }); }
+            if (owned === 'mining') closeTask(button(/^Close$|^Закрыть$/i));
+            checkedAt.mining = Date.now(); return null;
         }
-        if (dropScanOwned) { dropScanOwned = false; dropLastCheck = Date.now(); }
-        if (Date.now() - dropLastCheck < DROP_SCAN_INTERVAL_MS) return null;
-        if (document.querySelector(SELECTOR_PET_PANEL) || [...document.querySelectorAll('dialog[open], [role="dialog"]')].some(isVisible)) return null;
-        const launcher = document.querySelector(SELECTOR_IDLE_LAUNCHER);
-        if (!launcher || !isVisible(launcher)) return null;
-        launcher.click(); dropScanOwned = true; dropScanStarted = Date.now();
-        return t('dropsChecking');
+        if (owned === 'mining') {
+            const automation = button(/^Automation$|^Автоматизация$/i);
+            if (automation) { automation.click(); lastAction = Date.now(); return tr('checking', { name: tr('mining') }); }
+            if (Date.now() - openedAt > 12000) { owned = null; checkedAt.mining = Date.now(); }
+            return tr('checking', { name: tr('mining') });
+        }
+        if (!due('mining', CHECK.mining)) return null;
+        return openTask('mining', button(/^Mining$|^Добыча$/i)) ? tr('checking', { name: tr('mining') }) : null;
     }
 
-    function lostStatus() { return dropAlertCount ? t('dropsWarning', { n: dropAlertCount }) : null; }
-
-    // ==========================================
-    // 9. MINING — СИНК + ЦИКЛ / SYNC + CYCLE
-    // ==========================================
-    function miningTick() {
-        if (!isMiningEnabled) { updateMiningUI('—', t('miningOff'), '—'); return; }
-        if (miningControlMode === 'built-in') {
-            updateMiningUI(MINING_RESOURCES[miningIndex]?.label || '—', t('miningBuiltIn'), '—');
+    function updateReadouts() {
+        setText('pet-status', pet ? petDue > Date.now() ? format(petDue - Date.now()) : petDue ? tr('ready') : '…' : tr('off'));
+        setText('daily-status', daily ? dailyDue > Date.now() ? format(dailyDue - Date.now()) : dailyDue ? tr('ready') : '…' : tr('off'));
+        const entry = chestEntry();
+        const label = entry?.getAttribute('aria-label') || entry?.textContent || '';
+        setText('chest-status', !chest ? tr('off') : chestLimitRecheck > Date.now() || /5\s*\/\s*5/.test(label) ? tr('limit')
+            : (label.match(/\d{1,2}:\d{2}/) || [])[0] || (entry ? tr('ready') : '…'));
+    }
+    function tick() {
+        if (!document.getElementById('idle-auto-panel')) createPanel();
+        updateReadouts();
+        if (!enabled || owned === 'missions' && !missions || owned === 'collections' && !collections
+            || owned === 'wheel' && !wheel || owned === 'bloodCastle' && !bloodCastle
+            || owned === 'worldBoss' && !worldBoss
+            || owned === 'reset' && !autoReset || owned === 'challenges' && !challenges
+            || owned === 'pet' && !pet || owned === 'daily' && !daily
+            || owned === 'chest' && !chest || owned === 'mining' && !mining) {
+            if (owned) {
+                const closePattern = owned === 'pet' ? /^Close Pet panel$/i : owned === 'daily' ? /^Close Daily Reward$/i
+                    : owned === 'chest' ? /^Close Online Chest$/i : /^Close$|^Закрыть$/i;
+                closeTask(button(closePattern));
+            }
+            if (!enabled) { setStatus(tr('off')); return; }
+        }
+        if (!adventure()) { setStatus(tr('unsupported')); return; }
+        if (owned) {
+            const task = { maps: mapTask, missions: missionsTask, collections: collectionsTask,
+                wheel: wheelTask, bloodCastle: bloodCastleTask, worldBoss: worldBossTask,
+                reset: resetTask, challenges: challengeTask, pet: petTask,
+                daily: dailyTask, chest: chestTask, mining: miningTask }[owned];
+            const result = task?.();
+            setStatus(result || tr('waiting'));
             return;
         }
-        const miningTab = getTabBtn('mining'), huntingTab = getTabBtn('hunting');
-        if (!miningTab || !huntingTab) { updateMiningUI('—', t('noTabs'), '—'); return; }
-        if (miningCycleStep > 0) { runMiningCycle(miningTab, huntingTab); return; }
-
-        const now = Date.now();
-        const needSync = (miningStartedAt === 0) || (now - miningLastSyncAt >= MINING_SYNC_INTERVAL_MS);
-        const expired  = !miningContinuous && (miningStartedAt > 0) && (now - miningStartedAt >= MINING_CYCLE_MS);
-
-        if (expired) { miningMode = 'collect'; miningCycleStep = 1; runMiningCycle(miningTab, huntingTab); return; }
-        if (needSync) { miningMode = 'sync'; miningCycleStep = 1; runMiningCycle(miningTab, huntingTab); return; }
-
-        const left = miningContinuous ? 0 : MINING_CYCLE_MS - (now - miningStartedAt);
-        const sinceSync = Math.floor((now - miningLastSyncAt) / 60000);
-        updateMiningUI(MINING_RESOURCES[miningIndex].label, `⏳ (${t('syncAgo', { n: sinceSync })})`, miningContinuous ? '∞' : formatMs(left));
+        // A manually opened Character panel may still contain a ready Reset button.
+        if (autoReset && button(/^Reset at Lv\.\s*400\b|^Сброс.*400\b/i)) {
+            const result = resetTask();
+            if (result) { setStatus(result); return; }
+        }
+        // A ready mission is visible alongside Character and other manually opened panels.
+        // missionsTask checks for Claim first, but openTask still respects a manual panel.
+        if (missions) {
+            const result = missionsTask();
+            if (result) { setStatus(result); return; }
+        }
+        // These self-contained event windows can be handled without closing a manual panel.
+        if (bloodCastle) {
+            const result = bloodCastleTask();
+            if (result) { setStatus(result); return; }
+        }
+        if (wheel && heading(/^Wheel of Fortune$|^Колесо удачи$/i)) {
+            const result = wheelTask();
+            if (result) { setStatus(result); return; }
+        }
+        if (worldBoss && heading(/^World boss$|^Мировой босс$/i)) {
+            const result = worldBossTask();
+            if (result) { setStatus(result); return; }
+        }
+        if (hasManualPanel()) { setStatus(tr('manual')); return; }
+        for (const task of [resetTask, collectionsTask, wheelTask, worldBossTask, chestTask, petTask, dailyTask,
+            challengeTask, mapTask, miningTask]) {
+            const result = task();
+            if (result) { setStatus(result); return; }
+        }
+        setStatus(floorTask());
     }
-
-    function runMiningCycle(miningTab, huntingTab) {
-        const res = MINING_RESOURCES[miningIndex];
-
-        if (miningCycleStep === 1) {
-            if (!isTabActive(miningTab)) { miningTab.click(); updateMiningUI(res.label, t('toMining'), '...'); return; }
-            miningCycleStep = 2; return;
-        }
-
-        if (miningCycleStep === 2) {
-            const primaryBtn = document.querySelector(SELECTOR_MINING_PRIMARY); if (!primaryBtn) return;
-            const active = /stop|collect/i.test(primaryBtn.textContent || ''); const now = Date.now();
-
-            if (miningMode === 'sync') {
-                if (active) {
-                    const selectedResource = document.querySelector('button[data-tone][aria-pressed="true"]');
-                    const selectedIndex = MINING_RESOURCES.findIndex(item => item.tone === selectedResource?.dataset.tone);
-                    if (selectedIndex >= 0) {
-                        miningIndex = selectedIndex;
-                        localStorage.setItem('idleRPGMU_mining_index', miningIndex);
-                    }
-                    const tmr = readMiningTimer();
-                    miningContinuous = /continuous|непрерыв/i.test(document.querySelector(SELECTOR_MINING_TIMER)?.textContent || '');
-                    localStorage.setItem('idleRPGMU_mining_continuous', miningContinuous);
-                    if (tmr && tmr.elapsedMs > 0) {
-                        miningStartedAt = now - tmr.elapsedMs; miningLastSyncAt = now;
-                        localStorage.setItem('idleRPGMU_mining_started', miningStartedAt.toString());
-                        localStorage.setItem('idleRPGMU_mining_sync', miningLastSyncAt.toString());
-                    }
-                    miningCycleStep = 6;
-                } else { miningContinuous = false; localStorage.setItem('idleRPGMU_mining_continuous', 'false'); miningMode = 'startNew'; miningCycleStep = 4; }
-                return;
-            }
-
-            if (miningMode === 'collect') {
-                if (active) { primaryBtn.click(); miningContinuous = false; localStorage.setItem('idleRPGMU_mining_continuous', 'false'); updateMiningUI(res.label, t('collect'), currentLang === 'ru' ? '0м' : '0m'); miningCycleStep = 3; }
-                else { miningCycleStep = 3; }
-                return;
-            }
-
-            if (miningMode === 'startNew') {
-                if (active) {
-                    const tmr = readMiningTimer(); if (tmr) miningStartedAt = now - tmr.elapsedMs;
-                    miningLastSyncAt = now;
-                    localStorage.setItem('idleRPGMU_mining_started', miningStartedAt.toString());
-                    localStorage.setItem('idleRPGMU_mining_sync', miningLastSyncAt.toString());
-                    miningCycleStep = 6;
-                } else { miningCycleStep = 4; }
-                return;
-            }
-        }
-
-        if (miningCycleStep === 3) {
-            miningIndex = (miningIndex + 1) % MINING_RESOURCES.length;
-            localStorage.setItem('idleRPGMU_mining_index', miningIndex);
-            miningCycleStep = 4; updateMiningUI(MINING_RESOURCES[miningIndex].label, t('choice'), '...'); return;
-        }
-
-        if (miningCycleStep === 4) {
-            const nextRes = MINING_RESOURCES[miningIndex];
-            const resBtn = document.querySelector(`button[data-tone="${nextRes.tone}"]`);
-            if (resBtn && resBtn.disabled) {
-                miningIndex = (miningIndex + 1) % MINING_RESOURCES.length;
-                localStorage.setItem('idleRPGMU_mining_index', miningIndex);
-                updateMiningUI(MINING_RESOURCES[miningIndex].label, t('choice'), '...'); return;
-            }
-            if (resBtn) { resBtn.click(); updateMiningUI(nextRes.label, t('choice'), '...'); miningCycleStep = 5; }
-            else { miningCycleStep = 5; }
-            return;
-        }
-
-        if (miningCycleStep === 5) {
-            const startBtn = document.querySelector(SELECTOR_MINING_PRIMARY);
-            if (startBtn && isVisible(startBtn) && !/stop|collect/i.test(startBtn.textContent || '')) {
-                startBtn.click(); updateMiningUI(MINING_RESOURCES[miningIndex].label, t('start'), currentLang === 'ru' ? '6ч' : '6h');
-                miningCycleStep = 6; return;
-            }
-            return;
-        }
-
-        if (miningCycleStep === 6) {
-            if (!isTabActive(huntingTab)) { huntingTab.click(); updateMiningUI(MINING_RESOURCES[miningIndex].label, t('toHunt'), '...'); return; }
-            if (miningMode === 'collect' || miningMode === 'startNew') {
-                miningStartedAt = Date.now(); miningLastSyncAt = Date.now();
-                localStorage.setItem('idleRPGMU_mining_started', miningStartedAt.toString());
-                localStorage.setItem('idleRPGMU_mining_sync', miningLastSyncAt.toString());
-            }
-            miningCycleStep = 0; miningMode = null; return;
-        }
+    function start() {
+        createPanel(); setInterval(tick, INTERVAL);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+        tick(); console.log('⚔️ Adventure Auto v9.4 started');
     }
-
-    // ==========================================
-    // 10. ADVENTURE — FLOOR ROUTE + DAILY CHALLENGES
-    // ==========================================
-    function adventureRoot() {
-        const root = document.querySelector(SELECTOR_ADVENTURE_ROOT);
-        return root && isVisible(root) ? root : null;
-    }
-
-    function adventureAttemptsUsed(kind) {
-        // The game resets its challenge attempts on the UTC calendar day.
-        const day = new Date().toISOString().slice(0, 10);
-        return Number(localStorage.getItem(`idleRPGMU_adventure_${kind}_${day}`)) || 0;
-    }
-
-    function adventureChallengeTick(dialog) {
-        if (!adventurePanelOwned || !isAdventureChallengesEnabled) return t('adventurePaused');
-        const sections = [...dialog.querySelectorAll('section[data-kind="dungeon"], section[data-kind="boss"]')];
-        if (!sections.length) return t('waiting');
-
-        let lowChance = false;
-        for (const section of sections) {
-            const kind = section.dataset.kind;
-            if (adventureAttemptsUsed(kind) >= adventureMaxAttempts) continue;
-            const attemptsText = section.querySelector('header span')?.textContent || '';
-            const remaining = attemptsText.match(/(\d+)\s*(?:of|из)\s*\d+/i);
-            if (!remaining || Number(remaining[1]) <= 0) continue;
-
-            const stepper = section.querySelector('[class*="__stepper"]');
-            const tier = Number(stepper?.querySelector('strong')?.textContent.match(/\d+/)?.[0]);
-            if (!Number.isFinite(tier)) continue;
-            const stepButtons = stepper.querySelectorAll('button');
-            if (tier > adventureMaxTier && stepButtons[0] && !stepButtons[0].disabled) {
-                stepButtons[0].click(); adventureLastAction = Date.now(); return t('adventureChallenge', { name: kind }) + ' ↓';
-            }
-            if (tier < adventureMaxTier && stepButtons[1] && !stepButtons[1].disabled) {
-                stepButtons[1].click(); adventureLastAction = Date.now(); return t('adventureChallenge', { name: kind }) + ' ↑';
-            }
-
-            const chanceText = section.querySelector('[class*="__chance"] b')?.textContent || '';
-            const chance = Number(chanceText.replace(',', '.').match(/[\d.]+/)?.[0]);
-            if (!Number.isFinite(chance) || !chanceText.includes('%')) continue;
-            if (chance < adventureMinChance) { lowChance = true; continue; }
-            const start = section.querySelector('button[data-primary="true"]');
-            if (!start || start.disabled) continue;
-            const day = new Date().toISOString().slice(0, 10);
-            // Count before clicking to avoid duplicate attempts while the server responds.
-            localStorage.setItem(`idleRPGMU_adventure_${kind}_${day}`, adventureAttemptsUsed(kind) + 1);
-            start.click(); adventureLastAction = Date.now();
-            adventureLastChallengeCheck = Date.now() - ADVENTURE_CHALLENGE_CHECK_MS + 15000;
-            return t('adventureChallenge', { name: kind }) + ` · ${tier} · ${chance}%`;
-        }
-
-        const close = dialog.querySelector('button[class*="__close"], button[aria-label="Close"], button[aria-label="Закрыть"]');
-        if (close) close.click();
-        adventurePanelOwned = false;
-        return lowChance ? t('adventureLowChance') : null;
-    }
-
-    function adventureTick(root) {
-        if (!isAdventureEnabled) return t('off');
-        const dialog = document.querySelector(SELECTOR_ADVENTURE_PANEL);
-        if (dialog && isVisible(dialog)) {
-            if (Date.now() - adventureLastAction < 1500) return t('waiting');
-            return adventureChallengeTick(dialog) || t('waiting');
-        }
-        adventurePanelOwned = false;
-
-        const title = root.querySelector('h1')?.textContent || '';
-        if (!/^(?:Floor|Этаж)\s*\d+/i.test(title)) return title || t('waiting');
-        const ladder = root.querySelector('ol[class*="__ladder"]');
-        if (!ladder) return t('waiting');
-        const floors = [...ladder.querySelectorAll('button')].map(button => ({
-            button, number: Number(button.textContent.match(/\d+/)?.[0]),
-            cleared: button.dataset.done === 'true', flawless: !!button.querySelector('svg[data-on="true"]')
-        })).filter(item => Number.isInteger(item.number));
-        const current = floors.find(item => item.button.getAttribute('aria-current') === 'step');
-        if (!current) return t('waiting');
-
-        if (isAdventureChallengesEnabled && Date.now() - adventureLastChallengeCheck >= ADVENTURE_CHALLENGE_CHECK_MS) {
-            const nav = root.querySelector('[class*="__nav"]');
-            const challenges = [...(nav?.querySelectorAll('button') || [])].find(b => /^(?:Challenges|Испытания)$/i.test(b.textContent.trim()));
-            if (challenges && !challenges.disabled) {
-                challenges.click(); adventurePanelOwned = true; adventureLastChallengeCheck = Date.now(); adventureLastAction = Date.now();
-                return t('adventureChallenges');
-            }
-        }
-
-        const target = floors.find(item => item.number === adventureFarmFloor);
-        const needsClimb = !target || target.button.disabled;
-        const missing = !needsClimb && isFlawlessEnabled
-            ? floors.filter(item => item.number <= adventureFarmFloor && item.cleared && !item.flawless)
-                .sort((a, b) => a.number - b.number)[0]
-            : null;
-        const desired = missing || (needsClimb ? current : target);
-        const climb = needsClimb && !missing;
-        const status = missing ? t('adventurePerfect', { n: desired.number })
-            : climb ? t('adventureClimb', { n: adventureFarmFloor })
-                : t('adventureHold', { n: adventureFarmFloor });
-        if (Date.now() - adventureLastAction < 1500) return status;
-
-        if (desired !== current && !desired.button.disabled) {
-            desired.button.click(); adventureLastAction = Date.now(); return status;
-        }
-        const modeButtons = root.querySelectorAll('[role="group"] button[aria-pressed]');
-        const mode = modeButtons[climb ? 0 : 1];
-        if (mode && mode.getAttribute('aria-pressed') !== 'true' && !mode.disabled) {
-            mode.click(); adventureLastAction = Date.now();
-        }
-        return status;
-    }
-
-    // ==========================================
-    // 11. ГЛАВНЫЙ ЦИКЛ / MAIN LOOP
-    // ==========================================
-    let mapRefreshCounter = 0;
-
-    function mainLoop() {
-        ensurePanel();
-        updatePetUI();
-        updateDailyUI();
-        updateChestUI();
-
-        if (!isEnabled) { updateStatusUI(getLevel(), t('off')); updateMiningUI('—', t('miningOff'), '—'); return; }
-
-        const level = getLevel();
-        const adventure = adventureRoot();
-        if (adventure) {
-            updateStatusUI(level, adventureTick(adventure));
-            updateMiningUI('—', t('adventureMode'), '—');
-            return;
-        }
-        // Finish a dashboard scan before another feature opens a panel over it.
-        if (dropScanOwned) {
-            const result = dropScanTick();
-            updateStatusUI(level, result || t('dropsChecking'));
-            return;
-        }
-        if (chestOwned) {
-            const result = onlineChestTick();
-            updateStatusUI(level, result || t('chestWaiting'));
-            return;
-        }
-        let stage = t('waiting');
-
-        mapRefreshCounter++;
-        if (mapRefreshCounter >= 30) { refreshMapSelect(); mapRefreshCounter = 0; }
-
-        // 1. Питомец
-        const isPetPanelOpen = document.querySelector(SELECTOR_PET_PANEL);
-        
-        if (isPetPanelOpen) {
-            const evolveResult = evolveTick(); if (evolveResult) updateStatusUI(level, evolveResult);
-            const dailyResult = dailyTick(); if (dailyResult) updateStatusUI(level, dailyResult);
-            const petResult = petTick(); if (petResult) updateStatusUI(level, petResult);
-            
-            if (petPanelAutoOpened && Date.now() - petOpenTime > 2000) {
-                const closeBtn = document.querySelector(SELECTOR_PET_CLOSE);
-                if (closeBtn && isVisible(closeBtn)) {
-                    closeBtn.click(); petPanelAutoOpened = false; petPanelCooldown = Date.now();
-                }
-            }
-        } else {
-            const now = Date.now();
-            const due = (isDailyClaimEnabled && dailyFinishTime > 0 && dailyFinishTime <= now + 1000)
-                || (isEvolveEnabled && evolveFinishTime > 0 && evolveFinishTime <= now + 1000);
-            const interval = cachedPetLevel === '100' ? 3 * 60 * 60 * 1000 : PET_CHECK_INTERVAL;
-            if ((isPetFeedEnabled && cachedPetLevel !== '100' || isDailyClaimEnabled || isEvolveEnabled)
-                && now - petPanelCooldown > (due ? 30000 : interval)) {
-                const compBtn = document.querySelector(SELECTOR_PET_COMPANION);
-                if (compBtn && !compBtn.disabled && isVisible(compBtn)) {
-                    compBtn.click(); petPanelAutoOpened = true; petOpenTime = Date.now(); petPanelCooldown = Date.now();
-                    updateStatusUI(level, '🐾 ' + t('openPet'));
-                    return;
-                }
-            }
-        }
-
-        // 2. Ивенты и отдельные награды
-        const chestResult = onlineChestTick(); if (chestResult) { updateStatusUI(level, chestResult); return; }
-        const eventResult = tryHandleEvent(); if (eventResult) { updateStatusUI(level, eventResult); return; }
-        const rewardsResult = eventRewardsTick(); if (rewardsResult) { updateStatusUI(level, rewardsResult); return; }
-        const dailyV2Result = dailyV2Tick(); if (dailyV2Result) { updateStatusUI(level, dailyV2Result); return; }
-        const dropResult = dropScanTick(); if (dropResult) { updateStatusUI(level, dropResult); return; }
-
-        // 3. Reset
-        const resetBtn = document.querySelector(SELECTOR_RESET);
-        if (resetBtn && !resetBtn.disabled && isVisible(resetBtn)) {
-            if (Date.now() - lastResetTime > RESET_COOLDOWN) { resetBtn.click(); lastResetTime = Date.now(); stage = t('reset'); }
-            else { stage = t('resetCd'); }
-        }
-
-        // 4. Карта
-        if (stage !== t('reset') && stage !== t('resetCd')) {
-            if (miningCycleStep > 0) { miningTick(); updateStatusUI(level, t('toMining')); return; }
-            stage = isTabActive(getTabBtn('mining')) ? t('miningTab') : mapTick();
-        }
-
-        updateStatusUI(level, stage);
-        if (!mapDialogOwned) miningTick();
-    }
-
-    // ==========================================
-    // 12. ЗАПУСК / START
-    // ==========================================
-    function waitForBody(callback) {
-        if (document.body) { callback(); return; }
-        const observer = new MutationObserver(() => { if (document.body) { observer.disconnect(); callback(); } });
-        observer.observe(document.documentElement, { childList: true, subtree: true });
-        const iv = setInterval(() => { if (document.body) { clearInterval(iv); observer.disconnect(); callback(); } }, 100);
-    }
-
-    function startScript() {
-        ensurePanel(); refreshMapSelect();
-        setTimeout(refreshMapSelect, 500); setTimeout(refreshMapSelect, 2000); setTimeout(refreshMapSelect, 5000);
-        setInterval(mainLoop, CLICK_INTERVAL);
-        document.addEventListener('visibilitychange', () => { if (!document.hidden) { ensurePanel(); mainLoop(); } });
-        console.log('🚀 AutoClicker v8.8 started. Lang:', currentLang);
-    }
-
-    waitForBody(startScript);
-
+    if (document.body) start();
+    else new MutationObserver((observer) => { if (document.body) { observer.disconnect(); start(); } })
+        .observe(document.documentElement, { childList: true, subtree: true });
 })();
