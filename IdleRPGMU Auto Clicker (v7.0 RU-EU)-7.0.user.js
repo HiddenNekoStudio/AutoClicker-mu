@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         IdleRPGMU Adventure Auto (v9.4 RU/EU)
-// @name:ru      IdleRPGMU Adventure Автоматизация (v9.4 RU/EU)
+// @name         IdleRPGMU Adventure Auto (v9.5 RU/EU)
+// @name:ru      IdleRPGMU Adventure Автоматизация (v9.5 RU/EU)
 // @namespace    http://tampermonkey.net/
-// @version      9.4
+// @version      9.5
 // @description  Adventure maps, floors, reset at level 400, missions, collections, rewards, pet, chest and mining renewal
 // @description:ru  Автоматизация карт, этажей, сброса на уровне 400, заданий, коллекций, наград, питомца и Mining
 // @author       You
@@ -16,7 +16,7 @@
 
     const INTERVAL = 1000;
     const CHECK = { maps: 30000, missions: 15000, reset: 15000, worldBoss: 5 * 60000,
-        challenges: 10 * 60000, pet: 30 * 60000,
+        challenges: 60000, pet: 30 * 60000,
         daily: 30 * 60000, mining: 30 * 60000 };
     const TEXT = {
         ru: { title: '⚔️ Adventure Auto', on: 'ВКЛ', off: 'ВЫКЛ', stage: 'Действие', map: 'Карта',
@@ -454,9 +454,6 @@
         return openTask('worldBoss', entry) ? tr('checking', { name: tr('worldBoss') }) : null;
     }
 
-    function attemptsUsed(kind) {
-        return Number(localStorage.getItem(`idleRPGMU_adventure_${kind}_${new Date().toISOString().slice(0, 10)}`)) || 0;
-    }
     function currentLevel() {
         const character = button(/^Character$|^Персонаж$/i);
         for (let node = character, depth = 0; node && depth < 4; node = node.parentElement, depth++) {
@@ -495,18 +492,18 @@
         if (selected) {
             const panel = tabPanel(selected);
             for (const kind of ['Dungeon', 'Boss']) {
-                if (attemptsUsed(kind) >= maxAttempts) continue;
+                if (Object.entries(challengePending).some(([other, pending]) => other !== kind && pending)) continue;
                 const h = [...(panel?.querySelectorAll('h2,h3') || [])].find(el =>
                     new RegExp(`^${kind}$`, 'i').test(el.textContent.trim()));
-                let section = h?.closest('section') || null;
-                if (section && [...section.querySelectorAll('h2,h3')].some(other =>
-                    other !== h && /^(Dungeon|Boss)$/i.test(other.textContent.trim()))) section = null;
-                for (let node = h?.parentElement, depth = 0; !section && node && depth < 3; node = node.parentElement, depth++) {
+                let section = null;
+                for (let node = h?.parentElement, depth = 0; !section && node && node !== panel && depth < 8; node = node.parentElement, depth++) {
                     if (/Attempts today/i.test(node.textContent || '') && button(/^Start tier\s*\d+/i, node)
                         && ![...node.querySelectorAll('h2,h3')].some(other => other !== h && /^(Dungeon|Boss)$/i.test(other.textContent.trim()))) section = node;
                 }
                 if (!section) continue;
-                const remaining = Number((section.textContent.match(/Attempts today:?\s*(\d+)\s+of\s+\d+/i) || [])[1]);
+                const count = section.textContent.match(/Attempts today:?\s*(\d+)\s+of\s+(\d+)/i);
+                if (!count) continue;
+                const remaining = Number(count[1]), total = Number(count[2]);
                 const pending = challengePending[kind];
                 if (pending && remaining < pending.remaining) challengePending[kind] = null;
                 else if (pending && Date.now() - pending.at < 20000) continue;
@@ -518,10 +515,9 @@
                 const chance = Number((section.textContent.match(/(?:Win chance|Шанс победы)[^\d]*(\d+(?:[.,]\d+)?)\s*%/i) || [])[1]?.replace(',', '.'));
                 const start = button(/^Start tier\s*\d+|^Начать.*\d+/i, section);
                 const tier = Number((start?.getAttribute('aria-label') || start?.textContent || '').match(/\d+/)?.[0]);
-                if (!start || start.disabled || remaining < 1 || !Number.isFinite(chance) || chance < minChance
+                if (!start || start.disabled || remaining < 1 || total - remaining >= maxAttempts
+                    || !Number.isFinite(chance) || chance < minChance
                     || !tier || Date.now() - lastAction < 1500) continue;
-                const key = `idleRPGMU_adventure_${kind}_${new Date().toISOString().slice(0, 10)}`;
-                localStorage.setItem(key, attemptsUsed(kind) + 1);
                 challengePending[kind] = { remaining, at: Date.now() };
                 start.click(); lastAction = Date.now(); checkedAt.challenges = Date.now();
                 return tr('challenge', { name: kind });
@@ -702,6 +698,11 @@
             const result = worldBossTask();
             if (result) { setStatus(result); return; }
         }
+        if (challenges && [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
+            .some(tab => /^(Challenges|Испытания)$/i.test(tab.textContent.trim()))) {
+            const result = challengeTask();
+            if (result) { setStatus(result); return; }
+        }
         if (hasManualPanel()) { setStatus(tr('manual')); return; }
         for (const task of [resetTask, collectionsTask, wheelTask, worldBossTask, chestTask, petTask, dailyTask,
             challengeTask, mapTask, miningTask]) {
@@ -713,7 +714,7 @@
     function start() {
         createPanel(); setInterval(tick, INTERVAL);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
-        tick(); console.log('⚔️ Adventure Auto v9.4 started');
+        tick(); console.log('⚔️ Adventure Auto v9.5 started');
     }
     if (document.body) start();
     else new MutationObserver((observer) => { if (document.body) { observer.disconnect(); start(); } })
