@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         IdleRPGMU Adventure Auto (v9.8 RU/EU)
-// @name:ru      IdleRPGMU Adventure Автоматизация (v9.8 RU/EU)
+// @name         IdleRPGMU Adventure Auto (v10.0 RU/EU)
+// @name:ru      IdleRPGMU Adventure Автоматизация (v10.0 RU/EU)
 // @namespace    http://tampermonkey.net/
-// @version      9.8
+// @version      10.0
 // @description  Adventure maps, floors, reset at level 400, missions, collections, rewards, pet, chest and mining renewal
 // @description:ru  Автоматизация карт, этажей, сброса на уровне 400, заданий, коллекций, наград, питомца и Mining
 // @author       You
@@ -15,6 +15,8 @@
     'use strict';
 
     const INTERVAL = 1000;
+    const ACTION_SETTLE_MS = 3000;
+    const CLOSE_SETTLE_MS = 1800;
     const CHECK = { maps: 30000, missions: 15000, reset: 15000, worldBoss: 5 * 60000,
         challenges: 60000, pet: 30 * 60000,
         daily: 30 * 60000, mining: 30 * 60000 };
@@ -26,7 +28,7 @@
             mining: 'Продление Mining игрой', expand: 'Развернуть', collapse: 'Свернуть',
             waiting: 'Ожидание Adventure', climb: 'Подъём к этажу {n}', hold: 'Фарм этажа {n}',
             replay: 'Без потерь: этаж {n}', mapOpen: 'Проверка карт', mapTravel: 'Переход: {name}',
-            claim: 'Забираю: {name}', checking: 'Проверка: {name}', challenge: 'Испытание: {name}',
+            claim: 'Забираю: {name}', checking: 'Проверка: {name}', eventResult: 'Закрываю результат EXP', challenge: 'Испытание: {name}',
             ready: 'ГОТОВО', limit: 'Лимит 5/5', miningHint: 'Включает Renew every 6 hours для текущей добычи',
             unsupported: 'Adventure не найден', manual: 'Ручное окно' },
         en: { title: '⚔️ Adventure Auto', on: 'ON', off: 'OFF', stage: 'Action', map: 'Map',
@@ -36,7 +38,7 @@
             mining: 'Game Mining renewal', expand: 'Expand', collapse: 'Collapse',
             waiting: 'Waiting for Adventure', climb: 'Climb to floor {n}', hold: 'Farm floor {n}',
             replay: 'Flawless: floor {n}', mapOpen: 'Checking maps', mapTravel: 'Travel: {name}',
-            claim: 'Claiming: {name}', checking: 'Checking: {name}', challenge: 'Challenge: {name}',
+            claim: 'Claiming: {name}', checking: 'Checking: {name}', eventResult: 'Closing EXP result', challenge: 'Challenge: {name}',
             ready: 'READY', limit: 'Limit 5/5', miningHint: 'Enables Renew every 6 hours for the active session',
             unsupported: 'Adventure not found', manual: 'Manual panel' }
     };
@@ -464,6 +466,26 @@
         return openTask('bloodCastle', entry) ? tr('checking', { name: tr('bloodCastle') }) : null;
     }
 
+    function eventResultTask() {
+        const title = heading(/^EXP Applied$|^Опыт применён$/i);
+        if (!title) return null;
+        let panel = title.closest('dialog,[role="dialog"]');
+        if (!panel) {
+            for (let node = title.parentElement, depth = 0; node && depth < 8; node = node.parentElement, depth++) {
+                if (/Event Reward/i.test(node.textContent || '') && button(/^Continue$|^Продолжить$/i, node)) {
+                    panel = node; break;
+                }
+            }
+        }
+        if (!panel || !/Event Reward/i.test(panel.textContent || '')) return null;
+        const proceed = button(/^Continue$|^Продолжить$/i, panel);
+        if (!proceed || proceed.disabled) return tr('eventResult');
+        if (Date.now() - lastAction < 1200) return tr('eventResult');
+        proceed.click(); lastAction = Date.now();
+        if (owned === 'bloodCastle') { owned = null; closingOwned = false; closeAttempts = 0; }
+        return tr('eventResult');
+    }
+
     function worldBossTask() {
         if (!worldBoss) return null;
         const selected = gameButtons().find(b => /^(World boss|Мировой босс)$/i.test(b.textContent.trim())
@@ -725,8 +747,12 @@
     function tick() {
         if (!document.getElementById('idle-auto-panel')) createPanel();
         updateReadouts();
+        if (enabled) {
+            const eventResult = eventResultTask();
+            if (eventResult) { setStatus(eventResult); return; }
+        }
         if (closingOwned) {
-            if (Date.now() - lastAction < 1200) return;
+            if (Date.now() - lastAction < CLOSE_SETTLE_MS) return;
             const close = ownedCloseButton();
             if (close && closeAttempts < 3) { closeTask(close); return; }
             owned = null; closingOwned = false; closeAttempts = 0;
@@ -744,6 +770,9 @@
             }
             if (!enabled) { setStatus(tr('off')); return; }
         }
+        // Keep watching for result dialogs, but let the game finish each action before
+        // deciding that a reward disappeared or the current panel is ready to close.
+        if (Date.now() - lastAction < ACTION_SETTLE_MS) return;
         if (!adventure()) { setStatus(tr('unsupported')); return; }
         if (owned) {
             const task = { maps: mapTask, missions: missionsTask, collections: collectionsTask,
@@ -794,7 +823,7 @@
     function start() {
         createPanel(); setInterval(tick, INTERVAL);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
-        tick(); console.log('⚔️ Adventure Auto v9.8 started');
+        tick(); console.log('⚔️ Adventure Auto v10.0 started');
     }
     if (document.body) start();
     else new MutationObserver((observer) => { if (document.body) { observer.disconnect(); start(); } })
