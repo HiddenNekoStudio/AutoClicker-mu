@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         IdleRPGMU Adventure Auto (v10.0 RU/EU)
-// @name:ru      IdleRPGMU Adventure Автоматизация (v10.0 RU/EU)
+// @name         IdleRPGMU Adventure Auto (v10.6 RU/EU)
+// @name:ru      IdleRPGMU Adventure Автоматизация (v10.6 RU/EU)
 // @namespace    http://tampermonkey.net/
-// @version      10.0
+// @version      10.6
 // @description  Adventure maps, floors, reset at level 400, missions, collections, rewards, pet, chest and mining renewal
 // @description:ru  Автоматизация карт, этажей, сброса на уровне 400, заданий, коллекций, наград, питомца и Mining
 // @author       You
@@ -17,13 +17,13 @@
     const INTERVAL = 1000;
     const ACTION_SETTLE_MS = 3000;
     const CLOSE_SETTLE_MS = 1800;
-    const CHECK = { maps: 30000, missions: 15000, reset: 15000, worldBoss: 5 * 60000,
+    const CHECK = { maps: 30000, progression: 30000, missions: 15000, collections: 5 * 60000, reset: 15000, worldBoss: 5 * 60000,
         challenges: 60000, pet: 30 * 60000,
         daily: 30 * 60000, mining: 30 * 60000 };
     const TEXT = {
         ru: { title: '⚔️ Adventure Auto', on: 'ВКЛ', off: 'ВЫКЛ', stage: 'Действие', map: 'Карта',
             autoMap: 'Авто следующая карта', floor: 'Фармить этаж', flawless: 'Повторять без потерь',
-            missions: 'Задания и призы', collections: 'Награды Collections', wheel: 'Бесплатные Spin', bloodCastle: 'Blood Castle EXP', worldBoss: 'Атаки World boss', reset: 'Reset при уровне 400', challenges: 'Dungeon + Boss', attempts: 'Попыток за день',
+            missions: 'Задания и призы', nextMissions: 'Следующие задания', collections: 'Награды Collections', wheel: 'Бесплатные Spin', bloodCastle: 'Blood Castle EXP', worldBoss: 'Атаки World boss', reset: 'Reset при уровне 400', challenges: 'Dungeon + Boss', attempts: 'Попыток за день',
             chance: 'Мин. шанс победы', pet: 'Питомец', daily: 'Награда 7 дней', chest: 'Online Chest',
             mining: 'Продление Mining игрой', expand: 'Развернуть', collapse: 'Свернуть',
             waiting: 'Ожидание Adventure', climb: 'Подъём к этажу {n}', hold: 'Фарм этажа {n}',
@@ -33,7 +33,7 @@
             unsupported: 'Adventure не найден', manual: 'Ручное окно' },
         en: { title: '⚔️ Adventure Auto', on: 'ON', off: 'OFF', stage: 'Action', map: 'Map',
             autoMap: 'Auto next map', floor: 'Farm floor', flawless: 'Replay for flawless',
-            missions: 'Missions and prizes', collections: 'Collections rewards', wheel: 'Free Spins', bloodCastle: 'Blood Castle EXP', worldBoss: 'World boss attacks', reset: 'Reset at level 400', challenges: 'Dungeon + Boss', attempts: 'Attempts per day',
+            missions: 'Missions and prizes', nextMissions: 'Next missions', collections: 'Collections rewards', wheel: 'Free Spins', bloodCastle: 'Blood Castle EXP', worldBoss: 'World boss attacks', reset: 'Reset at level 400', challenges: 'Dungeon + Boss', attempts: 'Attempts per day',
             chance: 'Min. win chance', pet: 'Pet', daily: '7-Day Reward', chest: 'Online Chest',
             mining: 'Game Mining renewal', expand: 'Expand', collapse: 'Collapse',
             waiting: 'Waiting for Adventure', climb: 'Climb to floor {n}', hold: 'Farm floor {n}',
@@ -62,11 +62,13 @@
         save('adventure_challenges', true); save('adventure_attempts', 3); save('events_v94', true);
     }
     let selectedMap = localStorage.getItem('idleRPGMU_map') || '';
-    let owned = null, openedAt = 0, lastAction = 0, status = '', closingOwned = false, closeAttempts = 0;
-    const checkedAt = { maps: 0, missions: 0, reset: 0, worldBoss: 0, challenges: 0, pet: 0, daily: 0, mining: 0 };
+    let owned = null, moreTarget = null, openedAt = 0, lastAction = 0, status = '', closingOwned = false, closeAttempts = 0;
+    const checkedAt = { maps: 0, progression: 0, missions: 0, collections: 0, reset: 0, worldBoss: 0, challenges: 0, pet: 0, daily: 0, mining: 0 };
     let petDue = Number(localStorage.getItem('idleRPGMU_daily_finish')) || 0;
+    let missionDue = Number(localStorage.getItem('idleRPGMU_missions_due')) || 0;
+    let petClaimAt = 0, petDailyCheckedFor = 0;
     let dailyDue = Number(localStorage.getItem('idleRPGMU_daily_v2_finish')) || 0;
-    let chestLimitRecheck = 0, chestClaimAt = 0;
+    let chestLimitRecheck = 0, chestClaimAt = 0, dailyClaimAt = 0;
     let miningSavePending = false;
     let collectionClicks = 0, collectionRetryAt = 0, wheelRetryAt = 0, lastWheelAt = 0;
     let bloodCastleRetryAt = 0;
@@ -96,11 +98,18 @@
         return [...document.querySelectorAll('h1,h2,h3')].find(h => visible(h) && pattern.test(h.textContent.trim()));
     }
     function adventure() {
-        const h = heading(/^(?:Floor|Этаж)\s+\d+$/i);
+        const h = heading(/\b(?:Floor|Этаж)\s+\d+\b/i);
         return h ? h.closest('[aria-label="Adventure"]') || h.closest('main') || document.body : null;
     }
+    function morePopover() {
+        return [...document.querySelectorAll('[role="dialog"], dialog[open]')].find(d => visible(d)
+            && (/Shortcuts|Быстрый доступ/i.test(d.getAttribute('aria-label') || '')
+                || (button(/^Collections\b|^Коллекции\b/i, d) && button(/^Mining$|^Добыча$/i, d)))
+            && !button(/^Close$|^Закрыть$/i, d));
+    }
     function hasManualPanel() {
-        return [...document.querySelectorAll('dialog[open], [role="dialog"]')].some(visible)
+        const shortcuts = morePopover();
+        return [...document.querySelectorAll('dialog[open], [role="dialog"]')].some(d => visible(d) && d !== shortcuts)
             || !!button(/^Close(?: Pet panel| Daily Reward| Online Chest| System Navigation)?$|^Закрыть$/i);
     }
     function openTask(name, control) {
@@ -110,11 +119,11 @@
     }
     function ownedCloseButton() {
         if (!owned) return null;
-        const pattern = owned === 'pet' ? /^Close Pet panel$|^Закрыть питомца$/i
-            : owned === 'daily' ? /^Close Daily Reward$|^Закрыть ежедневную награду$/i
-                : owned === 'chest' ? /^Close Online Chest$|^Закрыть сундук$/i : /^Close$|^Закрыть$/i;
+        const pattern = owned === 'pet' ? /^Close(?: Pet panel)?$|^Закрыть питомца$|^Закрыть$/i
+            : owned === 'daily' ? /^Close(?: Daily Reward)?$|^Закрыть ежедневную награду$|^Закрыть$/i
+                : owned === 'chest' ? /^Close(?: Online Chest)?$|^Закрыть сундук$|^Закрыть$/i : /^Close$|^Закрыть$/i;
         const dialogs = [...document.querySelectorAll('dialog[open], [role="dialog"]')].filter(visible);
-        const labels = { maps: /Maps|Карты/i, missions: /Missions|Задания/i,
+        const labels = { maps: /Maps|Карты/i, progression: /Progression|Прогресс/i, missions: /Missions|Задания/i,
             challenges: /Challenges|Испытания/i, collections: /Collections|Коллекции/i,
             wheel: /Wheel of Fortune|Колесо удачи/i, bloodCastle: /Blood Castle|Кровавый замок/i,
             reset: /Character|Персонаж/i, pet: /Pet|Питом/i, daily: /Daily Reward|Ежеднев/i,
@@ -132,6 +141,13 @@
     }
     function closeTask(control) {
         if (!owned) return;
+        if (owned === 'more') {
+            const entry = moreTarget ? button(moreEntryPattern(moreTarget)) : null;
+            const more = button(/^More$|^Ещё$/i);
+            if (more && !hasManualPanel() && (entry || more.getAttribute('aria-expanded') === 'true')) more.click();
+            moreTarget = null; owned = null; closingOwned = false; closeAttempts = 0; lastAction = Date.now();
+            return;
+        }
         const close = control && visible(control) ? control : ownedCloseButton();
         if (close) {
             close.click(); closingOwned = true; closeAttempts++; lastAction = Date.now();
@@ -140,6 +156,29 @@
         }
     }
     function due(name, interval) { return Date.now() - checkedAt[name] >= interval; }
+    function moreEntryPattern(name) {
+        return name === 'collections' ? /^Collections\b|^Коллекции\b/i
+            : name === 'pet' ? /^Pet System$|^Система питомцев$/i : /^Mining$|^Добыча$/i;
+    }
+    function revealMore(name, target) {
+        const more = button(/^More$|^Ещё$/i);
+        if (!openTask('more', more)) return false;
+        moreTarget = target;
+        setStatus(tr('checking', { name }));
+        return true;
+    }
+    function moreTask() {
+        const target = moreTarget;
+        if (!target) { closeTask(); return null; }
+        const entry = button(moreEntryPattern(target));
+        if (entry && !entry.disabled && !hasManualPanel()) {
+            entry.click(); owned = target; moreTarget = null;
+            openedAt = Date.now(); lastAction = Date.now();
+            return tr('checking', { name: tr(target) });
+        }
+        if (Date.now() - openedAt > 12000) { closeTask(); checkedAt[target] = Date.now(); }
+        return tr('checking', { name: tr(target) });
+    }
     function clock(text) {
         const m = text.match(/(\d{1,3}):(\d{2}):(\d{2})/);
         return m ? (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])) * 1000 : 0;
@@ -164,9 +203,10 @@
             <div id="auto-content" style="display:${collapsed ? 'none' : 'block'}">
             <div style="margin-top:7px">${tr('stage')}: <b id="auto-stage">${status}</b></div>
             <div style="margin-top:7px">${tr('map')}: <select id="map-select" style="width:100%;background:#222;color:white"><option value="">…</option></select></div>
+            <div id="map-progress" style="margin-top:3px;color:#ddd">…</div>
             ${toggle('map-btn', 'autoMap')}
             <label>${tr('floor')}: <select id="floor-select">${Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}"${farmFloor === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></label>
-            ${toggle('flawless-btn', 'flawless')}${toggle('missions-btn', 'missions')}${toggle('collections-btn', 'collections')}
+            ${toggle('flawless-btn', 'flawless')}${toggle('missions-btn', 'missions')}<div id="missions-status">…</div>${toggle('collections-btn', 'collections')}
             ${toggle('wheel-btn', 'wheel')}${toggle('blood-castle-btn', 'bloodCastle')}
             ${toggle('world-boss-btn', 'worldBoss')}${toggle('challenges-btn', 'challenges')}
             ${toggle('reset-btn', 'reset')}
@@ -218,7 +258,7 @@
             minChance = Math.min(100, Math.max(0, Number(e.target.value) || 0));
             e.target.value = minChance; save('adventure_chance', minChance);
         });
-        paint(); updateMapSelect();
+        paint(); updateMapSelect(); updateMapReadout();
     }
     function paint() {
         const states = { 'auto-btn': enabled, 'map-btn': autoMap, 'flawless-btn': flawless,
@@ -234,24 +274,49 @@
         if (collapse) { collapse.textContent = collapsed ? '+' : '−'; collapse.title = tr(collapsed ? 'expand' : 'collapse'); collapse.setAttribute('aria-expanded', String(!collapsed)); }
     }
 
+    function mapLabel(b) { return `${b.getAttribute('aria-label') || ''} ${b.textContent || ''}`.trim(); }
     function mapButtons() {
-        return gameButtons().filter(b => /(?:unlock Reset|откр.*сброс|Reset\s*\d+)/i.test(b.getAttribute('aria-label') || '')
-            && /(?:Available|Current|Locked|Доступ|Текущ|Закрыт)/i.test(b.getAttribute('aria-label') || ''));
+        return gameButtons().filter(b => /(?:unlock\s*Reset|откр.*сброс|Reset\s*[\d,]+)/i.test(mapLabel(b))
+            && (b.classList?.contains('destination-map')
+                || /(?:Available|Current|Locked|Wait\s*\d|Travel|Доступ|Текущ|Закрыт)/i.test(mapLabel(b))));
     }
+    function mapLocked(b) { return /Locked|Закрыт|Заблокирован/i.test(mapLabel(b)); }
     function mapName(b) {
-        return (b.getAttribute('aria-label') || '').split(',')[0].trim()
-            || b.querySelector('i')?.textContent.trim() || '';
+        const title = b.querySelector('i')?.textContent?.trim();
+        return title || (b.getAttribute('aria-label') || b.textContent || '')
+            .split(/,?\s*(?:unlock\s*Reset|откр.*сброс|Reset\s*[\d,]+)/i)[0].trim();
+    }
+    function currentMap() {
+        const match = heading(/\b(?:Floor|Этаж)\s+\d+\b/i)?.textContent.trim()
+            .match(/^(.+?)\s*[·•]\s*(?:Floor|Этаж)\s+(\d+)/i);
+        return match ? { name: match[1].trim(), floor: Number(match[2]) } : null;
+    }
+    function updateMapReadout() {
+        const current = currentMap();
+        if (!current) return;
+        setText('map-progress', `${current.name} · ${lang === 'ru' ? 'этаж' : 'floor'} ${current.floor}/20`);
+        const select = document.getElementById('map-select');
+        if (!select) return;
+        if (!selectedMap) { selectedMap = current.name; save('map', selectedMap); }
+        if (![...select.options].some(o => o.value === selectedMap)) {
+            const option = document.createElement('option'); option.value = option.textContent = selectedMap;
+            select.appendChild(option);
+        }
+        select.value = selectedMap;
     }
     function updateMapSelect() {
-        const maps = mapButtons().filter(b => !/Locked|Закрыт/i.test(b.getAttribute('aria-label') || ''));
+        // Disabled may mean a short travel cooldown, not a locked destination.
+        const maps = mapButtons().filter(b => !mapLocked(b));
         if (!maps.length) return;
-        if (autoMap) { selectedMap = mapName(maps[maps.length - 1]); save('map', selectedMap); }
+        if (autoMap && selectedMap !== mapName(maps[maps.length - 1])) {
+            selectedMap = mapName(maps[maps.length - 1]); save('map', selectedMap);
+        }
         const select = document.getElementById('map-select'); if (!select) return;
         const names = maps.map(mapName);
+        if (!names.includes(selectedMap) && selectedMap) names.push(selectedMap);
         if (names.join('|') !== [...select.options].map(o => o.value).join('|')) {
             select.replaceChildren(...names.map(name => { const o = document.createElement('option'); o.value = o.textContent = name; return o; }));
         }
-        if (!names.includes(selectedMap) && selectedMap) { const o = document.createElement('option'); o.value = o.textContent = selectedMap; select.appendChild(o); }
         select.value = selectedMap;
     }
     function mapTask() {
@@ -259,14 +324,18 @@
         if (maps.length) {
             updateMapSelect();
             const target = maps.find(b => mapName(b) === selectedMap);
-            const current = maps.find(b => /Current|Текущ/i.test(b.getAttribute('aria-label') || ''));
-            if (target && target !== current && !target.disabled && !/Locked|Закрыт/i.test(target.getAttribute('aria-label') || '')) {
+            const current = maps.find(b => /Current|Текущ/i.test(mapLabel(b)));
+            if (target && target !== current && mapName(target) !== currentMap()?.name
+                && !target.disabled && !mapLocked(target)) {
                 target.click(); checkedAt.maps = Date.now(); lastAction = Date.now();
                 if (owned === 'maps') closeTask();
                 return tr('mapTravel', { name: selectedMap });
             }
+            if (target && target.disabled && !mapLocked(target) && target !== current
+                && mapName(target) !== currentMap()?.name && owned === 'maps'
+                && Date.now() - openedAt < 10000) return tr('mapOpen');
             if (owned === 'maps') closeTask(button(/^Close$|^Закрыть$/i));
-            checkedAt.maps = Date.now();
+            checkedAt.maps = target && target.disabled && !mapLocked(target) ? Date.now() - CHECK.maps + 5000 : Date.now();
             return null;
         }
         if (owned === 'maps') {
@@ -274,16 +343,33 @@
             return tr('mapOpen');
         }
         if (!due('maps', CHECK.maps)) return null;
-        const open = button(/^Maps$|^Карты$/i);
+        // The More shortcuts popover can remain open after a manual visit. Dismiss it
+        // before opening Maps; it is not a blocking game dialog.
+        if (morePopover()) {
+            const more = button(/^More$|^Ещё$/i);
+            if (more) { more.click(); lastAction = Date.now(); return tr('mapOpen'); }
+        }
+        const open = button(/^Maps?$|^Карты$/i);
         return openTask('maps', open) ? tr('mapOpen') : null;
     }
 
     function floorTask() {
-        const root = adventure(); if (!root) return tr('unsupported');
-        const current = Number(heading(/^(?:Floor|Этаж)\s+\d+$/i)?.textContent.match(/\d+/)?.[0]);
-        const label = b => b.getAttribute('aria-label') || b.textContent || '';
+        const root = adventure() || heading(/^Progression$|^Прогресс$/i)?.closest('dialog,[role="dialog"]');
+        if (!root) return tr('unsupported');
+        const currentHeading = heading(/\b(?:Floor|Этаж)\s+\d+\b/i);
+        const label = b => b?.getAttribute('aria-label') || b?.textContent || '';
         const floorButtons = gameButtons().filter(b => /^(?:Floor|Этаж)\s+\d+\b/i.test(label(b)));
-        if (!floorButtons.length || !Number.isInteger(current)) return tr('waiting');
+        const current = Number(currentHeading?.textContent.match(/(?:Floor|Этаж)\s+(\d+)/i)?.[1]
+            || label(floorButtons.find(b => /\bCurrent\b|\bТекущ/i.test(label(b)))).match(/(?:Floor|Этаж)\s+(\d+)/i)?.[1]);
+        if (!Number.isInteger(current)) return tr('waiting');
+        if (!floorButtons.length && owned === 'progression') {
+            if (Date.now() - openedAt > 10000) { closeTask(); checkedAt.progression = Date.now(); }
+            return tr('checking', { name: tr('map') });
+        }
+        if (!floorButtons.length && (flawless || current > farmFloor) && due('progression', CHECK.progression)) {
+            const opener = button(/\b(?:Floor|Этаж)\s+\d+\b/i, root);
+            if (openTask('progression', opener)) return tr('checking', { name: tr('map') });
+        }
         const floors = floorButtons.map(b => ({ button: b, number: Number(label(b).match(/\d+/)?.[0]),
             flawless: /Flawless victory|Без потерь/i.test(label(b)) }));
         const target = floors.find(f => f.number === farmFloor);
@@ -291,7 +377,7 @@
             ? floors.filter(f => f.number < current && f.number <= farmFloor && !f.flawless && !f.button.disabled)
                 .sort((a, b) => a.number - b.number)[0] : null;
         const desired = missing || (target && !target.button.disabled ? target : null);
-        const climb = !desired;
+        const climb = !desired && (floorButtons.length > 0 || current < farmFloor);
         if (desired && desired.number !== current && Date.now() - lastAction > 1500) {
             desired.button.click(); lastAction = Date.now();
             return missing ? tr('replay', { n: desired.number }) : tr('hold', { n: desired.number });
@@ -299,7 +385,9 @@
         const mode = button(climb ? /^Climb$|^Подъём$/i : /^Hold$|^Удерживать$/i, root);
         if (mode && mode.getAttribute('aria-pressed') !== 'true' && Date.now() - lastAction > 1500) {
             mode.click(); lastAction = Date.now();
+            return climb ? tr('climb', { n: farmFloor }) : tr('hold', { n: farmFloor });
         }
+        if (owned === 'progression') { closeTask(); checkedAt.progression = Date.now(); }
         return missing ? tr('replay', { n: desired.number }) : climb ? tr('climb', { n: farmFloor }) : tr('hold', { n: farmFloor });
     }
 
@@ -309,6 +397,26 @@
                 && [...node.querySelectorAll('button')].some(b => /^(Close|Закрыть)$/i.test((b.getAttribute('aria-label') || b.textContent).trim()))) return node;
         }
         return tab?.closest('dialog,[role="dialog"]') || null;
+    }
+    function missionShortcut() {
+        return gameButtons().find(b => /^(?:Mission\s+\d+\s*\/\s*10|All missions done today|New missions in|Задание\s+\d+\s*\/\s*10)/i
+            .test((b.getAttribute('aria-label') || b.textContent || '').trim()));
+    }
+    function syncMissionDue() {
+        const shortcut = missionShortcut();
+        const label = shortcut?.getAttribute('aria-label') || shortcut?.textContent || '';
+        if (!/All missions done today|Все задания.*сегодня/i.test(label)) {
+            if (missionDue && /^(?:Mission|Задание)\s+\d+/i.test(label)) {
+                missionDue = 0; save('missions_due', 0);
+            }
+            return false;
+        }
+        const remaining = clock(label);
+        if (remaining) {
+            const dueAt = Date.now() + remaining;
+            if (Math.abs(dueAt - missionDue) > 5000) { missionDue = dueAt; save('missions_due', missionDue); }
+        }
+        return true;
     }
 
     function missionsTask() {
@@ -337,6 +445,8 @@
             checkedAt.missions = Date.now(); return null;
         }
         if (owned === 'missions') { if (Date.now() - openedAt > 8000) closeTask(); return tr('checking', { name: tr('missions') }); }
+        if (syncMissionDue()) return null;
+        if (missionDue > Date.now() && !missionShortcut()) return null;
         if (!due('missions', CHECK.missions)) return null;
         return openTask('missions', card) ? tr('checking', { name: tr('missions') }) : null;
     }
@@ -363,20 +473,21 @@
             }
             if (owned === 'collections' && (!claims?.length || collectionClicks >= 20)) {
                 const close = panel && button(/^Close(?: Collections)?$|^Закрыть$/i, panel);
-                closeTask(close); collectionRetryAt = Date.now() + 60000;
+                closeTask(close); checkedAt.collections = Date.now(); collectionRetryAt = Date.now() + 60000;
             }
             return owned === 'collections' ? tr('checking', { name: tr('collections') }) : null;
         }
         if (owned === 'collections') {
-            if (Date.now() - openedAt > 8000) { closeTask(); collectionRetryAt = Date.now() + 60000; }
+            if (Date.now() - openedAt > 8000) { closeTask(); checkedAt.collections = Date.now(); collectionRetryAt = Date.now() + 60000; }
             return tr('checking', { name: tr('collections') });
         }
-        if (Date.now() < collectionRetryAt) return null;
+        if (Date.now() < collectionRetryAt || !due('collections', CHECK.collections)) return null;
         const entry = gameButtons().find(b => {
             const name = `${b.getAttribute('aria-label') || ''} ${b.textContent || ''}`;
-            return /Collections|Коллекции/i.test(name) && /Claim|Забрать|Получить/i.test(b.textContent || '');
+            return /Collections|Коллекции/i.test(name) && (/Claim|Забрать|Получить|\d+\s*\/\s*\d+/i.test(b.textContent || ''));
         });
-        if (!entry || !openTask('collections', entry)) return null;
+        if (!entry) return revealMore(tr('collections'), 'collections') ? tr('checking', { name: tr('collections') }) : null;
+        if (!openTask('collections', entry)) return null;
         collectionClicks = 0;
         return tr('checking', { name: tr('collections') });
     }
@@ -532,7 +643,9 @@
     }
 
     function currentLevel() {
-        const character = button(/^Character$|^Персонаж$/i);
+        const shortcut = button(/^Level\s*\d+\s+reached:\s*open Reset$/i);
+        if (shortcut) return Number(shortcut.getAttribute('aria-label')?.match(/^Level\s*(\d+)/i)?.[1]);
+        const character = button(/^Character$|^Персонаж$|^View\s+\S+|^Hero$/i);
         for (let node = character, depth = 0; node && depth < 4; node = node.parentElement, depth++) {
             const summary = node.textContent || '';
             if (summary.length > 500) break;
@@ -560,7 +673,8 @@
         if (level !== null && level < 400) return null;
         if (level === null && !due('reset', CHECK.reset)) return null;
         if (Date.now() - lastResetAt < 5000) return null;
-        return openTask('reset', button(/^Character$|^Персонаж$/i)) ? tr('checking', { name: tr('reset') }) : null;
+        const open = button(/^Level\s*400\s+reached:\s*open Reset$|^Character$|^Персонаж$|^Hero$/i);
+        return openTask('reset', open) ? tr('checking', { name: tr('reset') }) : null;
     }
     function challengeTask() {
         if (!challenges) return null;
@@ -572,21 +686,28 @@
                 if (owned === 'challenges' && Date.now() - openedAt > 12000) closeTask();
                 return tr('checking', { name: tr('challenges') });
             }
+            const startPattern = /^Start tier\s*\d+|^Начать.*\d+/i;
             const starts = [...panel.querySelectorAll('button')].filter(b =>
-                visible(b) && /^Start tier\s*\d+|^Начать.*\d+/i.test((b.getAttribute('aria-label') || b.textContent).trim()));
+                visible(b) && startPattern.test((b.getAttribute('aria-label') || b.textContent).trim()));
+            // An already open Challenges tab is actionable as well. Keep ownership
+            // until the attempt count changes and all eligible attempts are handled.
+            if (starts.length && !owned) { owned = 'challenges'; openedAt = Date.now(); }
             let recognized = 0;
             for (const kind of ['Dungeon', 'Boss']) {
                 if (Object.entries(challengePending).some(([other, pending]) => other !== kind && pending)) continue;
-                let section = null;
+                let section = null, start = null;
                 for (const candidate of starts) {
                     for (let node = candidate.parentElement, depth = 0; !section && node && node !== panel && depth < 12; node = node.parentElement, depth++) {
-                        const headings = [...node.querySelectorAll('h2,h3')].map(h => h.textContent.trim());
-                        if (/Attempts today/i.test(node.textContent || '')
-                            && /Win chance|Шанс победы/i.test(node.textContent || '')
-                            && (headings.some(text => text.toLowerCase() === kind.toLowerCase())
-                                || (node.textContent || '').trim().toLowerCase().startsWith(kind.toLowerCase()))
-                            && !headings.some(text => ['Dungeon', 'Boss'].some(other => other !== kind && text === other))
-                            && [...node.querySelectorAll('button')].filter(b => /^Start tier\s*\d+|^Начать.*\d+/i.test(b.textContent.trim())).length === 1) section = node;
+                        const text = node.textContent || '';
+                        const cardStarts = [...node.querySelectorAll('button')].filter(b => starts.includes(b));
+                        if (/Attempts today/i.test(text) && /Win chance|Шанс победы/i.test(text)
+                            && cardStarts.length === 1) {
+                            const headings = [...node.querySelectorAll('h1,h2,h3,h4,h5,strong')]
+                                .map(h => h.textContent.trim());
+                            const belongs = headings.some(h => h.toLowerCase() === kind.toLowerCase())
+                                || text.trim().toLowerCase().startsWith(kind.toLowerCase());
+                            if (belongs) { section = node; start = candidate; }
+                        }
                     }
                     if (section) break;
                 }
@@ -604,18 +725,18 @@
                     continue;
                 }
                 const chance = Number((section.textContent.match(/(?:Win chance|Шанс победы)[^\d]*(\d+(?:[.,]\d+)?)\s*%/i) || [])[1]?.replace(',', '.'));
-                const start = button(/^Start tier\s*\d+|^Начать.*\d+/i, section);
-                const tier = Number((start?.getAttribute('aria-label') || start?.textContent || '').match(/\d+/)?.[0]);
+                const tier = Number((start?.textContent || start?.getAttribute('aria-label') || '').match(/\d+/)?.[0]);
                 if (!start || start.disabled || remaining < 1 || total - remaining >= maxAttempts
                     || !Number.isFinite(chance) || chance < minChance
                     || !tier || Date.now() - lastAction < 1500) continue;
                 challengePending[kind] = { remaining, at: Date.now() };
+                if (!owned) { owned = 'challenges'; openedAt = Date.now(); }
                 start.click(); lastAction = Date.now(); checkedAt.challenges = Date.now();
                 return tr('challenge', { name: kind });
             }
             if (owned === 'challenges' && Object.values(challengePending).some(Boolean))
                 return tr('checking', { name: tr('challenges') });
-            if (starts.length && recognized < starts.length && Date.now() - openedAt < 12000)
+            if (owned === 'challenges' && starts.length && recognized < starts.length && Date.now() - openedAt < 30000)
                 return tr('checking', { name: tr('challenges') });
             if (owned === 'challenges') closeTask(panel && button(/^Close$|^Закрыть$/i, panel));
             checkedAt.challenges = Date.now(); return null;
@@ -629,24 +750,53 @@
             ? tr('checking', { name: tr('challenges') }) : null;
     }
 
+    function petPanel() {
+        return [...document.querySelectorAll('dialog[open], [role="dialog"]')].find(d => visible(d)
+            && (/^Pet$|^Питомец$/i.test(d.getAttribute('aria-label') || '')
+                || /^Pet$|^Питомец$/i.test(d.querySelector('h1,h2,h3')?.textContent?.trim() || ''))
+            && button(/^Close(?: Pet panel)?$|^Закрыть$/i, d));
+    }
     function petTask() {
         if (!pet) return null;
-        const close = button(/^Close Pet panel$|^Закрыть питомца$/i);
-        if (close) {
-            const panel = close.closest('dialog,[role="dialog"]') || close.parentElement?.parentElement?.parentElement || document;
+        const panel = petPanel();
+        if (panel) {
+            const close = button(/^Close(?: Pet panel)?$|^Закрыть$/i, panel);
+            if (!owned) { owned = 'pet'; openedAt = Date.now(); }
+            const tabs = [...panel.querySelectorAll('[role="tab"]')];
+            const dailyTab = tabs.find(tab => /^Daily Reward$|^Ежедневная награда$/i.test(tab.textContent.trim()));
+            if (petDailyCheckedFor !== openedAt && dailyTab && dailyTab.getAttribute('aria-selected') !== 'true') {
+                dailyTab.click(); lastAction = Date.now();
+                return tr('checking', { name: tr('pet') });
+            }
             const text = panel.textContent || '';
-            const m = text.match(/Combined Daily Claim[^\d]*(?:Next in\s*)?(\d{1,3}:\d{2}:\d{2})/i);
-            if (m) { petDue = Date.now() + clock(m[1]); save('daily_finish', petDue); }
-            const dailySection = [...panel.querySelectorAll('div,section')].find(el =>
-                /^Combined Daily Claim/i.test(el.textContent.trim().slice(0, 40)) && el.querySelector('button'));
-            const claim = dailySection?.querySelector('button');
-            if (claim && /Claim|Забрать/i.test(claim.textContent) && !claim.disabled && Date.now() - lastAction > 1500) {
-                claim.click(); lastAction = Date.now(); return tr('claim', { name: tr('pet') });
+            if (petDailyCheckedFor !== openedAt) {
+                const claimed = button(/^Claimed\b|^Получено\b/i, panel);
+                const m = (claimed?.textContent || text).match(/Next in\s*(\d{1,3}:\d{2}:\d{2})/i);
+                if (m) { petDue = Date.now() + clock(m[1]); save('daily_finish', petDue); }
+                const claim = button(/^Claim all benefits$|^Забрать все награды$/i, panel);
+                if (claim && !claim.disabled && Date.now() - petClaimAt > 15000 && Date.now() - lastAction > 1500) {
+                    claim.click(); petClaimAt = lastAction = Date.now();
+                    return tr('claim', { name: tr('pet') });
+                }
+                if (petClaimAt && !claimed && Date.now() - petClaimAt < 15000)
+                    return tr('checking', { name: tr('pet') });
+                petDailyCheckedFor = openedAt;
             }
             const level = Number((text.match(/Level\s+(\d+)\s*\/\s*100/i) || [])[1]);
+            const growthTab = tabs.find(tab => /^Growth$|^Рост$/i.test(tab.textContent.trim()));
+            if (level < 100 && growthTab && growthTab.getAttribute('aria-selected') !== 'true') {
+                growthTab.click(); lastAction = Date.now();
+                return tr('checking', { name: tr('pet') });
+            }
             const feed = button(/^Feed|^Кормить/i, panel);
             if (level < 100 && feed && !feed.disabled && Date.now() - lastAction > 1500) {
                 feed.click(); lastAction = Date.now(); return tr('claim', { name: tr('pet') });
+            }
+            const evolutionTab = tabs.find(tab => /^Evolution$|^Эволюция$/i.test(tab.textContent.trim()));
+            if (level === 100 && !/Evolution complete|Инкубация завершена/i.test(text)
+                && evolutionTab && evolutionTab.getAttribute('aria-selected') !== 'true') {
+                evolutionTab.click(); lastAction = Date.now();
+                return tr('checking', { name: tr('pet') });
             }
             const evolve = button(/^Evolve|^Эволюция/i, panel);
             if (level === 100 && !/Evolution in progress|Инкубация/i.test(text) && evolve && !evolve.disabled && Date.now() - lastAction > 1500) {
@@ -657,20 +807,25 @@
         }
         if (owned === 'pet') { if (Date.now() - openedAt > 8000) closeTask(); return tr('checking', { name: tr('pet') }); }
         if (!due('pet', petDue && petDue <= Date.now() ? 30000 : CHECK.pet)) return null;
-        return openTask('pet', button(/^Pet System$|^Система питомцев$/i)) ? tr('checking', { name: tr('pet') }) : null;
+        const entry = button(/^Pet System$|^Система питомцев$/i);
+        if (!entry) return revealMore(tr('pet'), 'pet') ? tr('checking', { name: tr('pet') }) : null;
+        return openTask('pet', entry) ? tr('checking', { name: tr('pet') }) : null;
     }
 
     function dailyTask() {
         if (!daily) return null;
-        const close = button(/^Close Daily Reward$|^Закрыть ежедневную награду$/i);
-        if (close) {
-            const panel = close.closest('dialog,[role="dialog"]') || close.parentElement?.parentElement?.parentElement || document;
+        const panel = rewardPanel('Daily Reward');
+        if (panel) {
+            const close = button(/^Close(?: Daily Reward)?$|^Закрыть$/i, panel);
+            if (!owned) { owned = 'daily'; openedAt = Date.now(); }
             const m = (panel.textContent || '').match(/Next Reward\s*(\d{1,3}:\d{2}:\d{2})/i);
             if (m) { dailyDue = Date.now() + clock(m[1]); save('daily_v2_finish', dailyDue); }
             const claim = button(/^Claim(?: Day \d+| Reward)?$|^Забрать/i, panel);
-            if (claim && !claim.disabled && Date.now() - lastAction > 1500) {
-                claim.click(); lastAction = Date.now(); return tr('claim', { name: tr('daily') });
+            if (claim && !claim.disabled && Date.now() - dailyClaimAt > 15000 && Date.now() - lastAction > 1500) {
+                claim.click(); dailyClaimAt = lastAction = Date.now(); return tr('claim', { name: tr('daily') });
             }
+            if (dailyClaimAt && !m && Date.now() - dailyClaimAt < 15000)
+                return tr('checking', { name: tr('daily') });
             if (owned === 'daily') closeTask(close);
             checkedAt.daily = Date.now(); return null;
         }
@@ -680,14 +835,24 @@
         return openTask('daily', button(/^Daily Reward$|^Ежедневная награда$/i)) ? tr('checking', { name: tr('daily') }) : null;
     }
 
+    function rewardPanel(name) {
+        const dialog = [...document.querySelectorAll('dialog[open], [role="dialog"]')].find(d => visible(d)
+            && (d.getAttribute('aria-label') === name || d.querySelector('h1,h2,h3')?.textContent?.trim() === name)
+            && button(/^Close(?: Daily Reward| Online Chest)?$|^Закрыть$/i, d));
+        if (dialog) return dialog;
+        const legacy = button(name === 'Daily Reward' ? /^Close Daily Reward$/i : /^Close Online Chest$/i);
+        return legacy?.closest('dialog,[role="dialog"]') || legacy?.parentElement?.parentElement?.parentElement || null;
+    }
     function chestEntry() {
-        return button(/^Online Chest(?:\s*[·:]\s*(?:\d{1,2}:\d{2}|Claim|Ready))?$|^Онлайн сундук/i);
+        return gameButtons().find(b => /^Online Chest\b|^Онлайн сундук/i
+            .test((b.getAttribute('aria-label') || b.textContent || '').trim()));
     }
     function chestTask() {
         if (!chest) return null;
-        const close = button(/^Close Online Chest$|^Закрыть сундук$/i);
-        if (close) {
-            const panel = close.closest('dialog,[role="dialog"]') || close.parentElement?.parentElement?.parentElement || document;
+        const panel = rewardPanel('Online Chest');
+        if (panel) {
+            const close = button(/^Close(?: Online Chest)?$|^Закрыть$/i, panel);
+            if (!owned) { owned = 'chest'; openedAt = Date.now(); }
             const text = panel.textContent || '';
             if (/5\s*\/\s*5/.test(text)) {
                 chestLimitRecheck = Date.now() + 10 * 60000;
@@ -706,7 +871,8 @@
         if (owned === 'chest') closeTask();
         if (Date.now() < Math.max(chestLimitRecheck, chestClaimAt + 15000)) return null;
         const entry = chestEntry();
-        if (!entry || /\d{1,2}:\d{2}/.test(entry.textContent) || /5\s*\/\s*5/.test(entry.textContent)) return null;
+        const label = entry?.getAttribute('aria-label') || entry?.textContent || '';
+        if (!entry || /\d{1,2}:\d{2}/.test(label) || /5\s*\/\s*5/.test(label)) return null;
         return openTask('chest', entry) ? tr('checking', { name: tr('chest') }) : null;
     }
 
@@ -733,10 +899,18 @@
             return tr('checking', { name: tr('mining') });
         }
         if (!due('mining', CHECK.mining)) return null;
-        return openTask('mining', button(/^Mining$|^Добыча$/i)) ? tr('checking', { name: tr('mining') }) : null;
+        const entry = button(/^Mining$|^Добыча$/i);
+        if (!entry) return revealMore(tr('mining'), 'mining') ? tr('checking', { name: tr('mining') }) : null;
+        return openTask('mining', entry) ? tr('checking', { name: tr('mining') }) : null;
     }
 
     function updateReadouts() {
+        if (mapButtons().length) updateMapSelect();
+        updateMapReadout();
+        const missionsDone = syncMissionDue();
+        setText('missions-status', !missions ? tr('off') : missionsDone && missionDue > Date.now()
+            ? `${tr('nextMissions')}: ${format(missionDue - Date.now())}` : missionsDone ? '…'
+                : missionShortcut() ? tr('ready') : '…');
         setText('pet-status', pet ? petDue > Date.now() ? format(petDue - Date.now()) : petDue ? tr('ready') : '…' : tr('off'));
         setText('daily-status', daily ? dailyDue > Date.now() ? format(dailyDue - Date.now()) : dailyDue ? tr('ready') : '…' : tr('off'));
         const entry = chestEntry();
@@ -758,7 +932,8 @@
             owned = null; closingOwned = false; closeAttempts = 0;
             if (!enabled) { setStatus(tr('off')); return; }
         }
-        if (!enabled || owned === 'missions' && !missions || owned === 'collections' && !collections
+        if (!enabled || owned === 'more' && !({ collections, pet, mining }[moreTarget])
+            || owned === 'missions' && !missions || owned === 'collections' && !collections
             || owned === 'wheel' && !wheel || owned === 'bloodCastle' && !bloodCastle
             || owned === 'worldBoss' && !worldBoss
             || owned === 'reset' && !autoReset || owned === 'challenges' && !challenges
@@ -773,16 +948,20 @@
         // Keep watching for result dialogs, but let the game finish each action before
         // deciding that a reward disappeared or the current panel is ready to close.
         if (Date.now() - lastAction < ACTION_SETTLE_MS) return;
-        if (!adventure()) { setStatus(tr('unsupported')); return; }
         if (owned) {
-            const task = { maps: mapTask, missions: missionsTask, collections: collectionsTask,
+            const task = { more: moreTask, maps: mapTask, missions: missionsTask, collections: collectionsTask,
                 wheel: wheelTask, bloodCastle: bloodCastleTask, worldBoss: worldBossTask,
-                reset: resetTask, challenges: challengeTask, pet: petTask,
+                reset: resetTask, progression: floorTask, challenges: challengeTask, pet: petTask,
                 daily: dailyTask, chest: chestTask, mining: miningTask }[owned];
             const result = task?.();
             setStatus(result || tr('waiting'));
             return;
         }
+        for (const [active, panel, task] of [[daily, rewardPanel('Daily Reward'), dailyTask],
+            [chest, rewardPanel('Online Chest'), chestTask], [pet, petPanel(), petTask]]) {
+            if (active && panel) { const result = task(); setStatus(result || tr('waiting')); return; }
+        }
+        if (!adventure()) { setStatus(tr('unsupported')); return; }
         // A manually opened Character panel may still contain a ready Reset button.
         if (autoReset && button(/^Reset at Lv\.\s*400\b|^Сброс.*400\b/i)) {
             const result = resetTask();
@@ -813,8 +992,8 @@
             if (result) { setStatus(result); return; }
         }
         if (hasManualPanel()) { setStatus(tr('manual')); return; }
-        for (const task of [resetTask, bloodCastleTask, collectionsTask, wheelTask, worldBossTask, chestTask, petTask, dailyTask,
-            challengeTask, mapTask, miningTask]) {
+        for (const task of [mapTask, resetTask, bloodCastleTask, collectionsTask, wheelTask, worldBossTask, chestTask, petTask, dailyTask,
+            challengeTask, miningTask]) {
             const result = task();
             if (result) { setStatus(result); return; }
         }
@@ -823,7 +1002,7 @@
     function start() {
         createPanel(); setInterval(tick, INTERVAL);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
-        tick(); console.log('⚔️ Adventure Auto v10.0 started');
+        tick(); console.log('⚔️ Adventure Auto v10.6 started');
     }
     if (document.body) start();
     else new MutationObserver((observer) => { if (document.body) { observer.disconnect(); start(); } })
