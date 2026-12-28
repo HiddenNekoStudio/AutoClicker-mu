@@ -1,6 +1,6 @@
 # MU Idle RPG Adventure Auto
 
-Tampermonkey script for the current **Adventure** interface of [MU Idle RPG](https://idlerpgmu.com/game). Version **10.6**. The filename remains unchanged so existing installations can be updated in place.
+Tampermonkey script for the current **Adventure** interface of [MU Idle RPG](https://idlerpgmu.com/game). Version **10.9**. The filename remains unchanged so existing installations can be updated in place.
 
 ## What it automates
 
@@ -8,16 +8,16 @@ Tampermonkey script for the current **Adventure** interface of [MU Idle RPG](htt
 |---|---|
 | Maps | Opens Maps every 30 seconds when unobstructed, selects the last unlocked destination, waits for a temporary travel cooldown, and travels when the button becomes available. The panel always shows the current map and floor, even before the map list is read. Choosing a map manually turns auto progression off. |
 | Floors | Reads the new `Map · Floor N` heading, climbs to the selected floor (1–20), then switches to Hold. Opens Progression when a specific floor or optional flawless replay needs the floor list. |
-| Missions | Checks the visible mission every second, claims ready rewards even while Character is open, and checks milestone prizes for 3/6/10 missions in the Missions panel. When the shortcut says **All missions done today**, reads its countdown and waits for the next available mission instead of reopening the panel. |
+| Missions | Checks a visible ready Claim every second and checks milestone prizes for 3/6/10 missions in the Missions panel. Incomplete missions get a full panel check every five minutes. When the shortcut says **All missions done today**, reads its countdown and waits for the next available mission. |
 | Collections | Opens More → Collections periodically even when its shortcut only shows a count, switches to All sets, and claims ready set prizes. |
 | Wheel of Fortune | Uses available spins only when the window explicitly says **Free spins only**; claims a visible reward. |
 | Blood Castle | Registers while the registration window is open for a **Free Daily Entry** or a one-ticket entry with at least one ticket owned. Claims available EXP; when Reset is required first, presses **Claim Later**. Closes the **EXP Applied** result with **Continue** after the game has already applied the EXP. Never buys tickets. |
 | World boss | Opens the Idle dashboard periodically, finds its selected World boss section even when the heading says **Boss defeated**, uses available daily attacks, and claims an enabled reward in that section. |
 | Character Reset | Reads the new **Level 400 reached: open Reset** shortcut, opens the character panel and presses the enabled **Reset at Lv. 400** button, with a cooldown against duplicate clicks. |
-| Challenges | Uses up to three daily attempts each for Dungeon and Boss at the selected tier, only when the displayed win chance reaches the configured minimum (100% by default). Recognizes either an already open Challenges tab or one opened by the script, finds each card from its Start button, waits for the game's attempt count to change, and closes its panel after all eligible attempts. Allows up to 30 seconds for an unrecognized card before retrying later. |
+| Challenges | Checks the `Challenges N/6` shortcut every 30 seconds, ahead of map and routine mission checks. Uses up to three daily attempts each for Dungeon and Boss at the selected tier, only when the displayed win chance reaches the configured minimum (100% by default). Reads each card's Start button and attempt counter, waiting for the counter to change before using another attempt. |
 | Pet | Opens More → Pet System, switches to the Pet **Daily Reward** tab, claims **Claim all benefits**, reads **Claimed · Next in**, then checks Growth or Evolution as appropriate and closes the Pet window. It also handles a Pet window that is already open. |
 | 7-Day Reward | Opens the side **Daily Reward** window, claims an available **Claim Reward** or **Claim Day** button, reads **Next Reward**, and closes the window. The 500 Apple auto bonus is granted by the game. |
-| Online Chest | Reads the side shortcut, claims ready Zen in the **Online Chest** window, closes it, and respects the five-per-day limit. The `5/5` shortcut and **Daily Limit Reached** window are recognized. |
+| Online Chest | Gives a ready `Online Chest Claim` shortcut first priority, claims ready Zen in its window, waits briefly for the button to appear, and closes the window. An unrecognized window gets a one-minute retry delay. The `5/5` shortcut and **Daily Limit Reached** window are recognized. |
 | Mining renewal | Opens More → Mining and the game's Idle dashboard, then enables **Renew every 6 hours** for the active mining session. The game then manages renewal; the script does not rotate resources. |
 
 The panel can be collapsed with **−** and expanded with **+**. The main switch and individual switches are saved in the browser. The script scans the Adventure screen every second, but waits at least **3 seconds after an action** before the next game interaction so reward and panel state can update. It closes the menus it opened after finishing or timing out, including the Idle dashboard, and leaves manually opened menus alone. It can claim a ready Mission, use an enabled Character Reset button, or handle a visible event window while another panel is open. It never purchases items, upgrades the pickaxe, assembles fragments, changes the party, or starts an expedition. **First purchase** contains paid bonuses only, so it has no automatic action.
@@ -26,7 +26,7 @@ The panel can be collapsed with **−** and expanded with **+**. The main switch
 
 1. Open the installed userscript in Tampermonkey.
 2. Replace its contents with [IdleRPGMU Auto Clicker (v7.0 RU-EU)-7.0.user.js](<IdleRPGMU Auto Clicker (v7.0 RU-EU)-7.0.user.js>) and save.
-3. Reload the game tab. The header should say **Adventure Auto** and the console log should say `v10.6`.
+3. Reload the game tab. The header should say **Adventure Auto** and the console log should say `v10.9`.
 
 If installing for the first time, create a new Tampermonkey userscript with the same file contents. The `@match` is `https://idlerpgmu.com/game*`.
 
@@ -38,6 +38,9 @@ If installing for the first time, create a new Tampermonkey userscript with the 
 - Version 10.4 searches Dungeon and Boss cards by their Start button, counter, chance, and title across the game's heading styles. The script waits for confirmation after pressing Start instead of immediately closing the window.
 - Version 10.5 follows the current Pet tabs and closes the Pet dialog using its new **Close** button. It claims the combined daily reward before checking feeding or evolution. A ready **Hatch Pet** remains a manual action.
 - Version 10.6 follows the new generic **Close** buttons in the side Daily Reward and Online Chest dialogs. Missions synchronizes its next check with the live **All missions done today** timer, and the panel shows the remaining time. Both reward dialogs are handled even if they were already open when the script resumed.
+- Version 10.7 moves ready chest and Challenges ahead of routine tasks. The quick mission check can claim an immediately ready reward, but no longer opens an incomplete mission ahead of those tasks. The live game showed **Online Chest Claim** and **Challenges 3/6** during inspection; the updated script's actual clicks still need observation after installation.
+- Version 10.8 finds the Online Chest shortcut when the game exposes it as a `role=button` or puts its name in the button title. A ready `Claim` indicator takes precedence over any countdown text. The live game showed a ready chest while the script displayed `…`, indicating that the old shortcut lookup failed.
+- Version 10.9 recognizes the right-side Challenges shortcut even when its label and attempt counter are joined in `textContent` (`Challenges2/6`). Live inspection confirmed that the script starts a 100% Boss attempt once the Challenges window is open; this update fixes finding the shortcut to open it automatically.
 - **Mining renewal** enables the game's option once it finds the setting. The game's checkbox remains enabled if you later switch the userscript off. Start a mining session manually once if none is active.
 - After opening **More**, the script remembers whether it needs Collections, Pet System, or Mining and completes that selection before scheduling another task. If the entry does not appear within 12 seconds, it closes More and retries at the next scheduled check. A manually opened More shortcut menu is dismissed when the next map check is due; a manually opened full dialog must be closed by the player first.
 - **Reset at level 400** is on by default. The script never treats the “Lv. 400” requirement printed on the button as the current level; it clicks only an enabled Reset button. Character opens automatically when the level reaches 400, or periodically if the compact level display cannot be read.

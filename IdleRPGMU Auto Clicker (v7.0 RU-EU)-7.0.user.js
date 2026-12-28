@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         IdleRPGMU Adventure Auto (v10.6 RU/EU)
-// @name:ru      IdleRPGMU Adventure Автоматизация (v10.6 RU/EU)
+// @name         IdleRPGMU Adventure Auto (v10.9 RU/EU)
+// @name:ru      IdleRPGMU Adventure Автоматизация (v10.9 RU/EU)
 // @namespace    http://tampermonkey.net/
-// @version      10.6
+// @version      10.9
 // @description  Adventure maps, floors, reset at level 400, missions, collections, rewards, pet, chest and mining renewal
 // @description:ru  Автоматизация карт, этажей, сброса на уровне 400, заданий, коллекций, наград, питомца и Mining
 // @author       You
@@ -17,8 +17,8 @@
     const INTERVAL = 1000;
     const ACTION_SETTLE_MS = 3000;
     const CLOSE_SETTLE_MS = 1800;
-    const CHECK = { maps: 30000, progression: 30000, missions: 15000, collections: 5 * 60000, reset: 15000, worldBoss: 5 * 60000,
-        challenges: 60000, pet: 30 * 60000,
+    const CHECK = { maps: 30000, progression: 30000, missions: 5 * 60000, collections: 5 * 60000, reset: 15000, worldBoss: 5 * 60000,
+        challenges: 30000, pet: 30 * 60000,
         daily: 30 * 60000, mining: 30 * 60000 };
     const TEXT = {
         ru: { title: '⚔️ Adventure Auto', on: 'ВКЛ', off: 'ВЫКЛ', stage: 'Действие', map: 'Карта',
@@ -68,7 +68,7 @@
     let missionDue = Number(localStorage.getItem('idleRPGMU_missions_due')) || 0;
     let petClaimAt = 0, petDailyCheckedFor = 0;
     let dailyDue = Number(localStorage.getItem('idleRPGMU_daily_v2_finish')) || 0;
-    let chestLimitRecheck = 0, chestClaimAt = 0, dailyClaimAt = 0;
+    let chestLimitRecheck = 0, chestClaimAt = 0, chestRetryAt = 0, dailyClaimAt = 0;
     let miningSavePending = false;
     let collectionClicks = 0, collectionRetryAt = 0, wheelRetryAt = 0, lastWheelAt = 0;
     let bloodCastleRetryAt = 0;
@@ -92,7 +92,8 @@
     function button(pattern, root = document) {
         return [...root.querySelectorAll('button')].find(b => visible(b)
             && !b.closest('#idle-auto-panel')
-            && pattern.test((b.getAttribute('aria-label') || b.textContent || '').trim()));
+            && (pattern.test((b.getAttribute('aria-label') || '').trim())
+                || pattern.test((b.textContent || '').trim())));
     }
     function heading(pattern) {
         return [...document.querySelectorAll('h1,h2,h3')].find(h => visible(h) && pattern.test(h.textContent.trim()));
@@ -419,7 +420,7 @@
         return true;
     }
 
-    function missionsTask() {
+    function missionsTask(quickOnly = false) {
         if (!missions) return null;
         // The small mission card exposes a Claim button without opening a panel.
         const card = button(/^Mission\s+\d+\s*\/\s*10|^Задание\s+\d+\s*\/\s*10/i);
@@ -433,6 +434,7 @@
             && Date.now() - lastAction > 1500) {
             quick.click(); lastAction = Date.now(); return tr('claim', { name: tr('missions') });
         }
+        if (quickOnly) return null;
         const selected = [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
             .find(b => /^(Missions|Задания)$/i.test(b.textContent.trim()));
         if (selected) {
@@ -447,7 +449,9 @@
         if (owned === 'missions') { if (Date.now() - openedAt > 8000) closeTask(); return tr('checking', { name: tr('missions') }); }
         if (syncMissionDue()) return null;
         if (missionDue > Date.now() && !missionShortcut()) return null;
-        if (!due('missions', CHECK.missions)) return null;
+        const label = missionShortcut()?.getAttribute('aria-label') || missionShortcut()?.textContent || '';
+        const ready = /\bClaim\b|\bReady\b|Забрать|Готово/i.test(label);
+        if (!due('missions', ready ? 15000 : CHECK.missions)) return null;
         return openTask('missions', card) ? tr('checking', { name: tr('missions') }) : null;
     }
 
@@ -676,6 +680,13 @@
         const open = button(/^Level\s*400\s+reached:\s*open Reset$|^Character$|^Персонаж$|^Hero$/i);
         return openTask('reset', open) ? tr('checking', { name: tr('reset') }) : null;
     }
+    function challengeEntry() {
+        // The icon's title and 3/6 counter are separate spans. textContent
+        // can be "Challenges3/6" although it looks like "Challenges 3/6".
+        return gameButtons().find(b => [b.getAttribute('aria-label'), b.getAttribute('title'), b.textContent]
+            .some(label => /^Challenges\s*(?:\d+\s*\/\s*\d+)?$|^Испытания\s*(?:\d+\s*\/\s*\d+)?$/i
+                .test((label || '').trim())));
+    }
     function challengeTask() {
         if (!challenges) return null;
         const selected = [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
@@ -688,7 +699,8 @@
             }
             const startPattern = /^Start tier\s*\d+|^Начать.*\d+/i;
             const starts = [...panel.querySelectorAll('button')].filter(b =>
-                visible(b) && startPattern.test((b.getAttribute('aria-label') || b.textContent).trim()));
+                visible(b) && (startPattern.test((b.getAttribute('aria-label') || '').trim())
+                    || startPattern.test((b.textContent || '').trim())));
             // An already open Challenges tab is actionable as well. Keep ownership
             // until the attempt count changes and all eligible attempts are handled.
             if (starts.length && !owned) { owned = 'challenges'; openedAt = Date.now(); }
@@ -743,10 +755,10 @@
         }
         if (owned === 'challenges') { if (Date.now() - openedAt > 12000) closeTask(); return tr('checking', { name: tr('challenges') }); }
         if (!due('challenges', CHECK.challenges)) return null;
-        if (gameButtons().some(b => /^Challenges\s+0\s*\/\s*6$/i.test(b.textContent.trim()))) {
+        if (gameButtons().some(b => /^Challenges\s*0\s*\/\s*6$/i.test(b.textContent.trim()))) {
             checkedAt.challenges = Date.now(); return null;
         }
-        return openTask('challenges', button(/^Challenges(?:\s+\d+\/\d+)?$|^Испытания$/i))
+        return openTask('challenges', challengeEntry())
             ? tr('checking', { name: tr('challenges') }) : null;
     }
 
@@ -844,8 +856,19 @@
         return legacy?.closest('dialog,[role="dialog"]') || legacy?.parentElement?.parentElement?.parentElement || null;
     }
     function chestEntry() {
-        return gameButtons().find(b => /^Online Chest\b|^Онлайн сундук/i
-            .test((b.getAttribute('aria-label') || b.textContent || '').trim()));
+        // The shortcut can be a role=button and its accessible title may be
+        // separate from the visible "Claim" label. Check both, not just one.
+        return [...document.querySelectorAll('button,[role="button"]')].find(b =>
+            !b.closest('#idle-auto-panel') && visible(b) &&
+            /Online\s*Chest|Онлайн\s*сундук/i.test([
+                b.getAttribute('aria-label'), b.getAttribute('title'), b.textContent
+            ].filter(Boolean).join(' ')) && !b.closest('dialog,[role="dialog"]'));
+    }
+    function chestShortcutState(entry) {
+        const label = [entry?.getAttribute('aria-label'), entry?.getAttribute('title'), entry?.textContent]
+            .filter(Boolean).join(' ');
+        return { label, ready: /\bClaim\b|\bReady\b|Забрать|Получить|Готово/i.test(label),
+            limit: /5\s*\/\s*5|daily limit|дневн.*лимит/i.test(label) };
     }
     function chestTask() {
         if (!chest) return null;
@@ -864,15 +887,20 @@
                 chestClaimAt = Date.now(); claim.click(); lastAction = Date.now();
                 return tr('claim', { name: tr('chest') });
             }
-            if (owned === 'chest' && (!/Chest Available|Сундук доступен/i.test(text) || Date.now() - openedAt > 15000)) closeTask(close);
+            if (owned === 'chest' && Date.now() - openedAt < 5000 && !claim)
+                return tr('checking', { name: tr('chest') });
+            if (owned === 'chest' && (!/Chest Available|Сундук доступен/i.test(text) || Date.now() - openedAt > 15000)) {
+                if (!chestClaimAt || Date.now() - chestClaimAt > 15000) chestRetryAt = Date.now() + 60000;
+                closeTask(close);
+            }
             return owned === 'chest' ? tr('checking', { name: tr('chest') }) : null;
         }
         if (owned === 'chest' && Date.now() - openedAt < 3000) return tr('checking', { name: tr('chest') });
         if (owned === 'chest') closeTask();
-        if (Date.now() < Math.max(chestLimitRecheck, chestClaimAt + 15000)) return null;
+        if (Date.now() < Math.max(chestLimitRecheck, chestClaimAt + 15000, chestRetryAt)) return null;
         const entry = chestEntry();
-        const label = entry?.getAttribute('aria-label') || entry?.textContent || '';
-        if (!entry || /\d{1,2}:\d{2}/.test(label) || /5\s*\/\s*5/.test(label)) return null;
+        const state = chestShortcutState(entry);
+        if (!entry || state.limit || !state.ready && /\d{1,2}:\d{2}/.test(state.label)) return null;
         return openTask('chest', entry) ? tr('checking', { name: tr('chest') }) : null;
     }
 
@@ -914,9 +942,9 @@
         setText('pet-status', pet ? petDue > Date.now() ? format(petDue - Date.now()) : petDue ? tr('ready') : '…' : tr('off'));
         setText('daily-status', daily ? dailyDue > Date.now() ? format(dailyDue - Date.now()) : dailyDue ? tr('ready') : '…' : tr('off'));
         const entry = chestEntry();
-        const label = entry?.getAttribute('aria-label') || entry?.textContent || '';
-        setText('chest-status', !chest ? tr('off') : chestLimitRecheck > Date.now() || /5\s*\/\s*5/.test(label) ? tr('limit')
-            : (label.match(/\d{1,2}:\d{2}/) || [])[0] || (entry ? tr('ready') : '…'));
+        const state = chestShortcutState(entry);
+        setText('chest-status', !chest ? tr('off') : chestLimitRecheck > Date.now() || state.limit ? tr('limit')
+            : state.ready ? tr('ready') : (state.label.match(/\d{1,2}:\d{2}/) || [])[0] || '…');
     }
     function tick() {
         if (!document.getElementById('idle-auto-panel')) createPanel();
@@ -970,7 +998,7 @@
         // A ready mission is visible alongside Character and other manually opened panels.
         // missionsTask checks for Claim first, but openTask still respects a manual panel.
         if (missions) {
-            const result = missionsTask();
+            const result = missionsTask(true);
             if (result) { setStatus(result); return; }
         }
         // These self-contained event windows can be handled without closing a manual panel.
@@ -992,8 +1020,8 @@
             if (result) { setStatus(result); return; }
         }
         if (hasManualPanel()) { setStatus(tr('manual')); return; }
-        for (const task of [mapTask, resetTask, bloodCastleTask, collectionsTask, wheelTask, worldBossTask, chestTask, petTask, dailyTask,
-            challengeTask, miningTask]) {
+        for (const task of [chestTask, challengeTask, mapTask, resetTask, missionsTask, bloodCastleTask, collectionsTask,
+            wheelTask, worldBossTask, petTask, dailyTask, miningTask]) {
             const result = task();
             if (result) { setStatus(result); return; }
         }
@@ -1002,7 +1030,7 @@
     function start() {
         createPanel(); setInterval(tick, INTERVAL);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
-        tick(); console.log('⚔️ Adventure Auto v10.6 started');
+        tick(); console.log('⚔️ Adventure Auto v10.9 started');
     }
     if (document.body) start();
     else new MutationObserver((observer) => { if (document.body) { observer.disconnect(); start(); } })
