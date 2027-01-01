@@ -1,6 +1,6 @@
 # MU Idle RPG Adventure Auto
 
-Tampermonkey script for the current **Adventure** interface of [MU Idle RPG](https://idlerpgmu.com/game). Version **10.9**. The filename remains unchanged so existing installations can be updated in place.
+Tampermonkey script for the current **Adventure** interface of [MU Idle RPG](https://idlerpgmu.com/game). Version **11.0**. The filename remains unchanged so existing installations can be updated in place.
 
 ## What it automates
 
@@ -11,7 +11,7 @@ Tampermonkey script for the current **Adventure** interface of [MU Idle RPG](htt
 | Missions | Checks a visible ready Claim every second and checks milestone prizes for 3/6/10 missions in the Missions panel. Incomplete missions get a full panel check every five minutes. When the shortcut says **All missions done today**, reads its countdown and waits for the next available mission. |
 | Collections | Opens More → Collections periodically even when its shortcut only shows a count, switches to All sets, and claims ready set prizes. |
 | Wheel of Fortune | Uses available spins only when the window explicitly says **Free spins only**; claims a visible reward. |
-| Blood Castle | Registers while the registration window is open for a **Free Daily Entry** or a one-ticket entry with at least one ticket owned. Claims available EXP; when Reset is required first, presses **Claim Later**. Closes the **EXP Applied** result with **Continue** after the game has already applied the EXP. Never buys tickets. |
+| Solo Blood Castle | Opens the current solo mode, reads the actual free entries, ticket entries, owned tickets and win chance. At exactly 100%, uses free entries first, then up to the two allowed ticket entries using existing tickets. Waits while a run is in progress, resumes a paused run, returns from its result, and closes the window when done. Never buys tickets. |
 | World boss | Opens the Idle dashboard periodically, finds its selected World boss section even when the heading says **Boss defeated**, uses available daily attacks, and claims an enabled reward in that section. |
 | Character Reset | Reads the new **Level 400 reached: open Reset** shortcut, opens the character panel and presses the enabled **Reset at Lv. 400** button, with a cooldown against duplicate clicks. |
 | Challenges | Checks the `Challenges N/6` shortcut every 30 seconds, ahead of map and routine mission checks. Uses up to three daily attempts each for Dungeon and Boss at the selected tier, only when the displayed win chance reaches the configured minimum (100% by default). Reads each card's Start button and attempt counter, waiting for the counter to change before using another attempt. |
@@ -26,7 +26,7 @@ The panel can be collapsed with **−** and expanded with **+**. The main switch
 
 1. Open the installed userscript in Tampermonkey.
 2. Replace its contents with [IdleRPGMU Auto Clicker (v7.0 RU-EU)-7.0.user.js](<IdleRPGMU Auto Clicker (v7.0 RU-EU)-7.0.user.js>) and save.
-3. Reload the game tab. The header should say **Adventure Auto** and the console log should say `v10.9`.
+3. Reload the game tab. The header should say **Adventure Auto** and the console log should say `v11.0`.
 
 If installing for the first time, create a new Tampermonkey userscript with the same file contents. The `@match` is `https://idlerpgmu.com/game*`.
 
@@ -41,6 +41,8 @@ If installing for the first time, create a new Tampermonkey userscript with the 
 - Version 10.7 moves ready chest and Challenges ahead of routine tasks. The quick mission check can claim an immediately ready reward, but no longer opens an incomplete mission ahead of those tasks. The live game showed **Online Chest Claim** and **Challenges 3/6** during inspection; the updated script's actual clicks still need observation after installation.
 - Version 10.8 finds the Online Chest shortcut when the game exposes it as a `role=button` or puts its name in the button title. A ready `Claim` indicator takes precedence over any countdown text. The live game showed a ready chest while the script displayed `…`, indicating that the old shortcut lookup failed.
 - Version 10.9 recognizes the right-side Challenges shortcut even when its label and attempt counter are joined in `textContent` (`Challenges2/6`). Live inspection confirmed that the script starts a 100% Boss attempt once the Challenges window is open; this update fixes finding the shortcut to open it automatically.
+- Version 11.0 follows the latest UI: Challenges reads `2 of 3 left today` and its win-chance progress bar, lowering the chosen tier until it reaches the configured win chance before spending an attempt. Missions recognizes the compact sidebar card (`Win 10 fights` and `Claim`). Wheel of Fortune is reached via More and uses the `New spin in` timer when no spins remain.
+- The old scheduled Blood Castle was replaced by **Solo Blood Castle** in the downloaded game code. The current toggle now follows the solo flow; the old registration and **Claim Later** flow has been removed. The standalone **EXP Applied** result is still closed with **Continue** when it appears.
 - **Mining renewal** enables the game's option once it finds the setting. The game's checkbox remains enabled if you later switch the userscript off. Start a mining session manually once if none is active.
 - After opening **More**, the script remembers whether it needs Collections, Pet System, or Mining and completes that selection before scheduling another task. If the entry does not appear within 12 seconds, it closes More and retries at the next scheduled check. A manually opened More shortcut menu is dismissed when the next map check is due; a manually opened full dialog must be closed by the player first.
 - **Reset at level 400** is on by default. The script never treats the “Lv. 400” requirement printed on the button as the current level; it clicks only an enabled Reset button. Character opens automatically when the level reaches 400, or periodically if the compact level display cannot be read.
